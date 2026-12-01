@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { useDispatch, useSelector } from 'react-redux';
+import { registerUser } from '../store/slices/authSlice.js';
 import '../css/auth.css';
 
 export default function Register() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { registerLoading } = useSelector((state) => state.auth);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -22,14 +25,6 @@ export default function Register() {
 
   function validatePhone(ph) {
     return /^[6-9]\d{9}$/.test(ph.replace(/\s/g, ''));
-  }
-
-  async function hashPassword(pw) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(pw);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
   const handleSubmit = async (e) => {
@@ -62,18 +57,17 @@ export default function Register() {
     }
 
     try {
-      const users = await api.get('/users');
-      const exists = users.some(u => u.email === em);
-      if (exists) {
-        showInlineMessage('User already registered with this email', true);
-        return;
-      }
-
-      const hashedPassword = await hashPassword(pw);
-      await api.post('/users', { firstName: fName, lastName: lName, email: em, phone: ph, password: hashedPassword });
-    } catch (err) {
-      showInlineMessage('Failed to register. Please try again later.', true);
-      console.error(err);
+      await dispatch(
+        registerUser({
+          firstName: fName,
+          lastName: lName,
+          email: em,
+          phone: ph,
+          password: pw,
+        })
+      ).unwrap();
+    } catch (errMessage) {
+      showInlineMessage(errMessage, true);
       return;
     }
 
@@ -194,7 +188,7 @@ export default function Register() {
             </div>
           </div>
 
-          <button type="submit" className="btn btn-primary btn-auth">Register</button>
+          <button type="submit" className="btn btn-primary btn-auth" disabled={registerLoading}>Register</button>
         </form>
 
         <div className="auth-footer">

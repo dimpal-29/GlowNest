@@ -1,24 +1,19 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { useDispatch, useSelector } from 'react-redux';
+import { loginUser } from '../store/slices/authSlice.js';
 import '../css/auth.css';
 
 export default function Login() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { loginLoading } = useSelector((state) => state.auth);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState({ text: '', isError: false, visible: false });
 
   function showInlineMessage(text, isError = false) {
     setMessage({ text, isError, visible: true });
-  }
-
-  async function hashPassword(pw) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(pw);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
   const handleSubmit = async (e) => {
@@ -32,39 +27,18 @@ export default function Login() {
       return;
     }
 
-    let users = [];
     try {
-      users = await api.get('/users');
-    } catch (err) {
-      showInlineMessage('Failed to connect to server. Please try again later.', true);
-      console.error(err);
-      return;
+      await dispatch(loginUser({ email: trimmedEmail, password: trimmedPassword })).unwrap();
+      showInlineMessage('Login successful! Redirecting to home page...');
+
+      setTimeout(() => {
+        const redirectTo = localStorage.getItem('glowNest_redirectAfterLogin') || '/';
+        localStorage.removeItem('glowNest_redirectAfterLogin');
+        navigate(redirectTo);
+      }, 1000);
+    } catch (errMessage) {
+      showInlineMessage(errMessage, true);
     }
-    
-    const hashedInputPassword = await hashPassword(trimmedPassword);
-    const user = users.find(u => u.email.toLowerCase() === trimmedEmail && u.password === hashedInputPassword);
-
-    if (!user) {
-      showInlineMessage('Invalid email or password', true);
-      return;
-    }
-
-    localStorage.setItem('glowNest_isLoggedIn', 'true');
-    localStorage.setItem('glowNest_userEmail', user.email);
-    localStorage.setItem('glowNest_currentUser', JSON.stringify({
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      phone: user.phone || ''
-    }));
-
-    showInlineMessage('Login successful! Redirecting to home page...');
-
-    setTimeout(() => {
-      const redirectTo = localStorage.getItem('glowNest_redirectAfterLogin') || '/';
-      localStorage.removeItem('glowNest_redirectAfterLogin');
-      navigate(redirectTo);
-    }, 1000);
   };
 
   return (
@@ -125,7 +99,7 @@ export default function Login() {
             </div>
           </div>
 
-          <button type="submit" className="btn btn-primary btn-auth">Login</button>
+          <button type="submit" className="btn btn-primary btn-auth" disabled={loginLoading}>Login</button>
         </form>
 
         <div className="auth-footer">

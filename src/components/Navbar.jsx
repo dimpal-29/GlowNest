@@ -1,38 +1,29 @@
-import React, { useState, useEffect } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { logoutUser } from '../store/slices/authSlice.js';
 import logoImg from '../assets/Logo.png';
 
 export default function Navbar() {
-  const location = useLocation();
   const navigate = useNavigate();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userLabel, setUserLabel] = useState('User');
+  const dispatch = useDispatch();
+  const { isLoggedIn, user } = useSelector((state) => state.auth);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  // Sync auth state on mount and on every route/location transition
-  useEffect(() => {
-    const hasLoginFlag = localStorage.getItem('glowNest_isLoggedIn') === 'true';
-    const hasUserEmail = !!localStorage.getItem('glowNest_userEmail');
-    const currentUserRaw = localStorage.getItem('glowNest_currentUser');
-    const logged = hasLoginFlag && hasUserEmail && !!currentUserRaw;
-
-    setIsLoggedIn(logged);
-    if (logged) {
-      try {
-        const user = JSON.parse(currentUserRaw);
-        const name = user.firstName || (user.email ? maskEmail(user.email) : 'User');
-        setUserLabel(name);
-      } catch (e) {
-        setUserLabel('User');
-      }
-    }
-  }, [location]);
 
   function maskEmail(email) {
     const [user, domain] = email.split('@');
     if (!user || !domain) return email;
     if (user.length <= 3) return user + '***@' + domain;
     return user.substring(0, 3) + '***@' + domain;
+  }
+
+  let userLabel = 'User';
+  if (isLoggedIn && user) {
+    if (user.firstName) {
+      userLabel = user.firstName;
+    } else if (user.email) {
+      userLabel = maskEmail(user.email);
+    }
   }
 
   const handleLogout = async () => {
@@ -46,7 +37,7 @@ export default function Navbar() {
     localStorage.removeItem('glowNest_isLoggedIn');
     localStorage.removeItem('glowNest_userEmail');
     localStorage.removeItem('glowNest_currentUser');
-    setIsLoggedIn(false);
+    dispatch(logoutUser());
     window.showAppToast('Logged out successfully', 'success');
     navigate('/login');
   };

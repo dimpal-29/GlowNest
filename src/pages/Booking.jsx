@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
+import { useDispatch } from 'react-redux';
+import { fetchBookings, createBooking } from '../store/slices/bookingSlice.js';
 import '../css/services.css';
 import '../css/booking.css';
 
@@ -17,6 +18,7 @@ const TIME_SLOTS = {
 
 export default function Booking() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [searchParams] = useSearchParams();
 
   // Multi-step state
@@ -170,9 +172,18 @@ export default function Booking() {
 
     let bookings = [];
     try {
-      bookings = await api.get('/bookings');
+      bookings = await dispatch(fetchBookings()).unwrap();
     } catch (e) {
       console.error('Failed to fetch bookings', e);
+      if (window.showAppToast) {
+        window.showAppToast('Failed to check slot availability. Please try again.', 'error');
+      }
+      const failedSlotInfo = {};
+      Object.values(TIME_SLOTS).flat().forEach((slotTime) => {
+        failedSlotInfo[slotTime] = { status: 'disabled', label: 'Unavailable' };
+      });
+      setSlotInfo(failedSlotInfo);
+      return;
     }
     const dateBookings = bookings.filter(b => b.date === dateString);
 
@@ -283,7 +294,7 @@ export default function Booking() {
     };
 
     try {
-      const createdBooking = await api.post('/bookings', booking);
+      const createdBooking = await dispatch(createBooking(booking)).unwrap();
       localStorage.removeItem('glowNest_pendingCart');
 
       if (window.showAppToast) window.showAppToast('Booking details saved. Redirecting to secure checkout...', 'success');

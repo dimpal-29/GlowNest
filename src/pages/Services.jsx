@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchServices } from '../store/slices/servicesSlice.js';
 import '../css/services.css';
 
 const FILTER_TABS = [
@@ -20,19 +21,12 @@ export default function Services() {
 
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [servicesData, setServicesData] = useState([]);
+  const dispatch = useDispatch();
+  const { items: servicesData, loading, error } = useSelector((state) => state.services);
 
   useEffect(() => {
-    const fetchServices = async () => {
-      try {
-        const data = await api.get('/services');
-        setServicesData(data);
-      } catch (err) {
-        console.error(err);
-      }
-    };
-    fetchServices();
-  }, []);
+    dispatch(fetchServices());
+  }, [dispatch]);
 
   // Filter logic
   const filteredServices = servicesData.filter(service => {
@@ -56,6 +50,71 @@ export default function Services() {
     const modeParam = mode ? `&mode=${mode}` : '';
     const paramKey = service.isPackage ? 'package' : 'service';
     navigate(`/booking?${paramKey}=${encodeURIComponent(service.title)}&price=${encodeURIComponent(service.price)}${modeParam}`);
+  };
+
+  const renderServicesContent = () => {
+    if (loading && servicesData.length === 0) {
+      return (
+        <div className="no-results" id="servicesLoading">
+          <div className="icon">
+            <i className="fa-solid fa-spinner fa-spin"></i>
+          </div>
+          <h3>Loading services...</h3>
+          <p>Please wait while we fetch our beauty treatments.</p>
+        </div>
+      );
+    }
+
+    if (error && servicesData.length === 0) {
+      return (
+        <div className="no-results" id="servicesError">
+          <div className="icon">⚠️</div>
+          <h3>Unable to load services</h3>
+          <p>{error}</p>
+          <button
+            className="btn btn-primary"
+            onClick={() => dispatch(fetchServices())}
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+
+    if (filteredServices.length === 0) {
+      return (
+        <div className="no-results" id="noResults">
+          <div className="icon">🔍</div>
+          <h3>No services found</h3>
+          <p>We couldn't find any services matching your search criteria. Please try another term.</p>
+        </div>
+      );
+    }
+
+    return filteredServices.map((service, idx) => (
+      <div key={idx} className="service-detail-card" data-category={service.category}>
+        <div className="card-image">
+          <img src={service.image} alt={service.title} loading="lazy" />
+        </div>
+        <div className="card-body">
+          <span className="card-category">
+            {{ hair: 'Hair Care', skin: 'Skin & Facials', nails: 'Nails', makeup: 'Makeup', spa: 'Spa & Massage', bridal: 'Bridal' }[service.category]}
+          </span>
+          <h3>{service.title}</h3>
+          <p className="card-desc">{service.desc}</p>
+          <div className="card-meta">
+            <span className="duration">⏱ {service.duration}</span>
+            <span className="price">{service.price}</span>
+          </div>
+          <button
+            className="btn btn-primary book-service-btn"
+            onClick={() => handleBookService(service)}
+          >
+            {service.isPackage ? 'Book Package' : 'Book Appointment'}
+          </button>
+        </div>
+      </div>
+    ));
   };
 
   return (
@@ -106,39 +165,20 @@ export default function Services() {
       {/* Services Grid */}
       <section className="services-listing">
         <div className="container">
+          {error && servicesData.length > 0 && (
+            <div className="no-results" id="servicesRefreshError">
+              <p>⚠️ Could not refresh services ({error}). Showing previously loaded services.</p>
+              <button
+                className="btn btn-primary"
+                onClick={() => dispatch(fetchServices())}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           <div className="services-full-grid" id="servicesGrid">
-            {filteredServices.length === 0 ? (
-              <div className="no-results" id="noResults">
-                <div className="icon">🔍</div>
-                <h3>No services found</h3>
-                <p>We couldn't find any services matching your search criteria. Please try another term.</p>
-              </div>
-            ) : (
-              filteredServices.map((service, idx) => (
-                <div key={idx} className="service-detail-card" data-category={service.category}>
-                  <div className="card-image">
-                    <img src={service.image} alt={service.title} loading="lazy" />
-                  </div>
-                  <div className="card-body">
-                    <span className="card-category">
-                      {{ hair: 'Hair Care', skin: 'Skin & Facials', nails: 'Nails', makeup: 'Makeup', spa: 'Spa & Massage', bridal: 'Bridal' }[service.category]}
-                    </span>
-                    <h3>{service.title}</h3>
-                    <p className="card-desc">{service.desc}</p>
-                    <div className="card-meta">
-                      <span className="duration">⏱ {service.duration}</span>
-                      <span className="price">{service.price}</span>
-                    </div>
-                    <button
-                      className="btn btn-primary book-service-btn"
-                      onClick={() => handleBookService(service)}
-                    >
-                      {service.isPackage ? 'Book Package' : 'Book Appointment'}
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
+            {renderServicesContent()}
           </div>
         </div>
       </section>

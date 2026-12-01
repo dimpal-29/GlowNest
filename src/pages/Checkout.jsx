@@ -1,17 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  fetchBookings,
+  updateBookingPayment,
+  setCurrentBooking,
+} from '../store/slices/bookingSlice.js';
 import '../css/checkout.css';
 
 export default function Checkout() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [searchParams] = useSearchParams();
   const bookingId = searchParams.get('bookingId');
 
-  const [booking, setBooking] = useState(null);
+  const { currentBooking: booking, paymentLoading: isProcessing } = useSelector((state) => state.booking);
   const [paymentMode, setPaymentMode] = useState('full'); // 'full' | 'partial'
   const [activeMethod, setActiveMethod] = useState('card'); // 'card' | 'upi' | 'netbanking'
-  const [isProcessing, setIsProcessing] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [txId, setTxId] = useState('');
 
@@ -21,9 +26,9 @@ export default function Checkout() {
   const [bank, setBank] = useState('');
 
   useEffect(() => {
-    const fetchBooking = async () => {
+    const loadBooking = async () => {
       try {
-        const bookings = await api.get('/bookings');
+        const bookings = await dispatch(fetchBookings()).unwrap();
         const userEmail = localStorage.getItem('glowNest_userEmail');
         
         let targetBooking = null;
@@ -40,7 +45,7 @@ export default function Checkout() {
         }
         
         if (targetBooking) {
-          setBooking(targetBooking);
+          dispatch(setCurrentBooking(targetBooking));
         } else {
           navigate('/booking');
         }
@@ -49,8 +54,8 @@ export default function Checkout() {
         navigate('/booking');
       }
     };
-    fetchBooking();
-  }, [navigate, bookingId]);
+    loadBooking();
+  }, [dispatch, navigate, bookingId]);
 
   if (!booking) return null;
 
@@ -102,8 +107,6 @@ export default function Checkout() {
       return;
     }
 
-    setIsProcessing(true);
-
     try {
       const randomId = 'TXN-' + Math.random().toString(36).substr(2, 9).toUpperCase();
       setTxId(randomId);
@@ -113,14 +116,18 @@ export default function Checkout() {
       const balanceRemaining = booking.total - newPaid;
       const paymentStatus = balanceRemaining > 0 ? 'Partially Paid' : 'Paid';
 
-      await api.patch(`/bookings/${booking.id}`, {
-        amountPaid: newPaid,
-        balanceRemaining: balanceRemaining,
-        paymentStatus: paymentStatus
-      });
+      await dispatch(
+        updateBookingPayment({
+          id: booking.id,
+          paymentData: {
+            amountPaid: newPaid,
+            balanceRemaining: balanceRemaining,
+            paymentStatus: paymentStatus,
+          },
+        })
+      ).unwrap();
 
       setShowSuccess(true);
-      setIsProcessing(false);
 
       setTimeout(() => {
         navigate('/mybooking');
@@ -128,7 +135,6 @@ export default function Checkout() {
     } catch (err) {
       console.error('Payment update failed', err);
       if (window.showAppToast) window.showAppToast('Failed to process payment', 'error');
-      setIsProcessing(false);
     }
   };
 

@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchPackages } from '../store/slices/packagesSlice.js';
 import '../css/services.css';
 import '../css/packages.css';
 
@@ -17,19 +18,12 @@ const COMPARISON_DATA = [
 
 export default function Packages() {
   const navigate = useNavigate();
-  const [packagesData, setPackagesData] = useState([]);
+  const dispatch = useDispatch();
+  const { items: packagesData, loading, error } = useSelector((state) => state.packages);
 
   useEffect(() => {
-    const fetchPackages = async () => {
-      try {
-        const data = await api.get('/packages');
-        setPackagesData(data);
-      } catch (err) {
-        console.error(err);
-      }
-    };
-    fetchPackages();
-  }, []);
+    dispatch(fetchPackages());
+  }, [dispatch]);
 
   const handleSelectPackage = async (pkg) => {
     const isLoggedIn = localStorage.getItem('glowNest_isLoggedIn') === 'true';
@@ -42,6 +36,81 @@ export default function Packages() {
       return;
     }
     navigate(`/booking?package=${encodeURIComponent(pkg.name)}&price=${pkg.numericPrice}`);
+  };
+
+  const renderPackagesContent = () => {
+    if (loading && packagesData.length === 0) {
+      return (
+        <div className="no-results" id="packagesLoading">
+          <div className="icon">
+            <i className="fa-solid fa-spinner fa-spin"></i>
+          </div>
+          <h3>Loading packages...</h3>
+          <p>Please wait while we fetch our beauty packages.</p>
+        </div>
+      );
+    }
+
+    if (error && packagesData.length === 0) {
+      return (
+        <div className="no-results" id="packagesError">
+          <div className="icon">⚠️</div>
+          <h3>Unable to load packages</h3>
+          <p>{error}</p>
+          <button
+            className="btn btn-primary"
+            onClick={() => dispatch(fetchPackages())}
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+
+    if (packagesData.length === 0) {
+      return (
+        <div className="no-results" id="noPackages">
+          <div className="icon">📦</div>
+          <h3>No packages available</h3>
+          <p>There are currently no beauty packages available. Please check back later.</p>
+        </div>
+      );
+    }
+
+    return packagesData.map((pkg) => (
+      <div key={pkg.id} className={`package-card ${pkg.popular ? 'popular' : ''}`}>
+        {pkg.popular && <div className="popular-badge">⭐ Most Popular</div>}
+        <div className="package-header">
+          <h3>{pkg.name}</h3>
+          <p className="package-subtitle">{pkg.subtitle}</p>
+        </div>
+        <div className="package-price">
+          <div className="original-price">{pkg.originalPrice}</div>
+          <div className="current-price">{pkg.currentPrice}<span>{pkg.priceSuffix}</span></div>
+          <div className="savings">{pkg.savings}</div>
+        </div>
+        <div className="package-features">
+          <ul>
+            {pkg.features.map((f, idx) => (
+              <li key={idx} className={f.included ? '' : 'disabled'}>
+                <span className={f.included ? 'check' : 'cross'}>
+                  <i className={`fa-solid ${f.included ? 'fa-check' : 'fa-xmark'}`}></i>
+                </span>
+                {f.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="package-footer">
+          <button
+            className={`btn ${pkg.popular ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => handleSelectPackage(pkg)}
+          >
+            Select Package
+          </button>
+        </div>
+      </div>
+    ));
   };
 
   return (
@@ -68,41 +137,20 @@ export default function Packages() {
             <p>From essential grooming to complete luxury makeovers — we have a package for every occasion.</p>
           </div>
 
+          {error && packagesData.length > 0 && (
+            <div className="no-results" id="packagesRefreshError">
+              <p>⚠️ Could not refresh packages ({error}). Showing previously loaded packages.</p>
+              <button
+                className="btn btn-primary"
+                onClick={() => dispatch(fetchPackages())}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           <div className="packages-grid">
-            {packagesData.map((pkg) => (
-              <div key={pkg.id} className={`package-card ${pkg.popular ? 'popular' : ''}`}>
-                {pkg.popular && <div className="popular-badge">⭐ Most Popular</div>}
-                <div className="package-header">
-                  <h3>{pkg.name}</h3>
-                  <p className="package-subtitle">{pkg.subtitle}</p>
-                </div>
-                <div className="package-price">
-                  <div className="original-price">{pkg.originalPrice}</div>
-                  <div className="current-price">{pkg.currentPrice}<span>{pkg.priceSuffix}</span></div>
-                  <div className="savings">{pkg.savings}</div>
-                </div>
-                <div className="package-features">
-                  <ul>
-                    {pkg.features.map((f, idx) => (
-                      <li key={idx} className={f.included ? '' : 'disabled'}>
-                        <span className={f.included ? 'check' : 'cross'}>
-                          <i className={`fa-solid ${f.included ? 'fa-check' : 'fa-xmark'}`}></i>
-                        </span>
-                        {f.text}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="package-footer">
-                  <button
-                    className={`btn ${pkg.popular ? 'btn-primary' : 'btn-secondary'}`}
-                    onClick={() => handleSelectPackage(pkg)}
-                  >
-                    Select Package
-                  </button>
-                </div>
-              </div>
-            ))}
+            {renderPackagesContent()}
           </div>
         </div>
       </section>

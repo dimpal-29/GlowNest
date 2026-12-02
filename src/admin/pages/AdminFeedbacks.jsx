@@ -1,31 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../../api';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchFeedbacks } from '../../store/slices/feedbacksSlice.js';
 import AdminSidebar from '../components/AdminSidebar.jsx';
 import AdminNavbar from '../components/AdminNavbar.jsx';
 import '../css/admin.css';
 
 export default function AdminFeedbacks() {
+  const dispatch = useDispatch();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [feedbacks, setFeedbacks] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const fetchFeedbacks = async () => {
-    try {
-      setLoading(true);
-      const data = await api.get('/feedbacks');
-      // Sort feedbacks: most recent first
-      const sorted = [...data].sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
-      setFeedbacks(sorted);
-    } catch (err) {
-      console.error('Error fetching feedbacks:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { items: rawFeedbacks, loading, error } = useSelector((state) => state.feedbacks);
 
   useEffect(() => {
-    fetchFeedbacks();
-  }, []);
+    dispatch(fetchFeedbacks());
+  }, [dispatch]);
+
+  const feedbacks = [...rawFeedbacks].sort(
+    (a, b) => new Date(b.submittedAt) - new Date(a.submittedAt)
+  );
 
   return (
     <div className="admin-layout">
@@ -41,9 +32,14 @@ export default function AdminFeedbacks() {
             </div>
 
             <div className="admin-card-body">
-              {loading ? (
+              {loading && feedbacks.length === 0 ? (
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '30vh', fontSize: '1.1rem', color: 'var(--color-primary)' }}>
                   <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '10px' }}></i> Loading Feedbacks...
+                </div>
+              ) : error && feedbacks.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '2rem', color: '#dc2626' }}>
+                  <p>{error}</p>
+                  <button className="btn btn-primary" onClick={() => dispatch(fetchFeedbacks())}>Retry</button>
                 </div>
               ) : feedbacks.length === 0 ? (
                 <p style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>No feedback comments found yet.</p>

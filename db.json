@@ -30,6 +30,22 @@
       "phone": "9638527412",
       "password": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
       "id": "kIURyyKW_pE"
+    },
+    {
+      "firstName": "Helisha",
+      "lastName": "Prajapati",
+      "email": "h@gmail.com",
+      "phone": "9632587412",
+      "password": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+      "id": "la6GJ7V3JlM"
+    },
+    {
+      "firstName": "priya",
+      "lastName": "patel",
+      "email": "priya@gmail.com",
+      "phone": "8523697412",
+      "password": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+      "id": "LmX5U_2G-dw"
     }
   ],
   "services": [
@@ -708,11 +724,77 @@
       "email": "diya@gmail.com",
       "phone": "9638527412",
       "total": 4999,
-      "bookingStatus": "Pending",
+      "bookingStatus": "Confirmed",
       "paymentStatus": "Partially Paid",
       "bookedAt": "2026-09-11T08:20:58.517Z",
       "amountPaid": 2499.5,
       "balanceRemaining": 2499.5
+    },
+    {
+      "id": "Lg-aTU5CzbI",
+      "services": [
+        {
+          "name": "Advanced Hair Styling",
+          "price": 899
+        }
+      ],
+      "date": "4 December 2026",
+      "time": "10:30 AM",
+      "name": "priya patel",
+      "email": "priya@gmail.com",
+      "phone": "8523697412",
+      "total": 899,
+      "bookingStatus": "Cancelled",
+      "paymentStatus": "Paid",
+      "bookedAt": "2026-12-01T17:19:58.568Z",
+      "amountPaid": 899,
+      "balanceRemaining": 0,
+      "isRemoved": true,
+      "removedAt": "2026-12-01T17:48:36.519Z"
+    },
+    {
+      "id": "xJY69IG3JvE",
+      "services": [
+        {
+          "name": "Luxury Hair Spa",
+          "price": 1299
+        }
+      ],
+      "date": "13 December 2026",
+      "time": "01:00 PM",
+      "name": "priya patel",
+      "email": "priya@gmail.com",
+      "phone": "8523697412",
+      "total": 1299,
+      "bookingStatus": "Cancelled",
+      "paymentStatus": "Paid",
+      "bookedAt": "2026-12-01T17:45:24.807Z",
+      "amountPaid": 1299,
+      "balanceRemaining": 0,
+      "isRemoved": true,
+      "removedAt": "2026-12-01T17:48:12.094Z"
+    },
+    {
+      "id": "7VOk6AIrJG0",
+      "services": [
+        {
+          "name": "Glow Classic Facial",
+          "price": 999
+        }
+      ],
+      "date": "31 December 2026",
+      "time": "03:30 PM",
+      "name": "priya patel",
+      "email": "priya@gmail.com",
+      "phone": "8523697412",
+      "total": 999,
+      "bookingStatus": "Cancelled",
+      "paymentStatus": "Paid",
+      "bookedAt": "2026-12-02T05:40:47.522Z",
+      "amountPaid": 999,
+      "balanceRemaining": 0,
+      "isRemoved": true,
+      "removedAt": "2026-12-02T05:41:25.608Z"
     }
   ],
   "payments": [],
@@ -737,6 +819,113 @@
       "name": "diya",
       "submittedAt": "2026-06-17T13:17:59.304Z",
       "id": "du77fxKDk-I"
+    },
+    {
+      "rating": 5,
+      "message": "your work is very good ",
+      "name": "priya ",
+      "submittedAt": "2026-12-02T05:41:54.985Z",
+      "id": "MhVcxTFlEAs"
+    }
+  ],
+  "bookingActivities": [
+    {
+      "id": "HdwioNSOh6U",
+      "type": "Edited",
+      "bookingId": "xJY69IG3JvE",
+      "customerName": "priya patel",
+      "customerEmail": "priya@gmail.com",
+      "previousDetails": {
+        "services": [
+          {
+            "name": "Luxury Hair Spa",
+            "price": 1299
+          }
+        ],
+        "date": "4 December 2026",
+        "time": "09:00 AM",
+        "total": 1299
+      },
+      "updatedDetails": {
+        "services": [
+          {
+            "name": "Luxury Hair Spa",
+            "price": 1299
+          }
+        ],
+        "date": "13 December 2026",
+        "time": "01:00 PM",
+        "total": 1299
+      },
+      "activityAt": "2026-12-01T17:46:34.521Z",
+      "status": "Edited"
+    },
+    {
+      "id": "BN7WKrjCA3E",
+      "type": "Removed",
+      "bookingId": "xJY69IG3JvE",
+      "customerName": "priya patel",
+      "customerEmail": "priya@gmail.com",
+      "services": [
+        {
+          "name": "Luxury Hair Spa",
+          "price": 1299
+        }
+      ],
+      "bookingDate": "13 December 2026",
+      "bookingTime": "01:00 PM",
+      "total": 1299,
+      "activityAt": "2026-12-01T17:48:12.094Z",
+      "status": "Removed"
+    },
+    {
+      "id": "W8mSODQ9MCo",
+      "type": "Edited",
+      "bookingId": "7VOk6AIrJG0",
+      "customerName": "priya patel",
+      "customerEmail": "priya@gmail.com",
+      "previousDetails": {
+        "services": [
+          {
+            "name": "Glow Classic Facial",
+            "price": 999
+          }
+        ],
+        "date": "23 December 2026",
+        "time": "02:00 PM",
+        "total": 999
+      },
+      "updatedDetails": {
+        "services": [
+          {
+            "name": "Glow Classic Facial",
+            "price": 999
+          }
+        ],
+        "date": "31 December 2026",
+        "time": "03:30 PM",
+        "total": 999
+      },
+      "activityAt": "2026-12-02T05:41:17.581Z",
+      "status": "Edited"
+    },
+    {
+      "id": "ectrLHo3blc",
+      "type": "Removed",
+      "bookingId": "7VOk6AIrJG0",
+      "customerName": "priya patel",
+      "customerEmail": "priya@gmail.com",
+      "services": [
+        {
+          "name": "Glow Classic Facial",
+          "price": 999
+        }
+      ],
+      "bookingDate": "31 December 2026",
+      "bookingTime": "03:30 PM",
+      "total": 999,
+      "activityAt": "2026-12-02T05:41:25.608Z",
+      "status": "Removed"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"

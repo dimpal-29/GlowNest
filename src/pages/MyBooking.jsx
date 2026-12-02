@@ -1,74 +1,79 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchBookings, updateBooking, createBookingActivity } from '../store/slices/bookingSlice.js';
+import { fetchServices } from '../store/slices/servicesSlice.js';
+import { fetchPackages } from '../store/slices/packagesSlice.js';
 import '../css/auth.css';
 
 export default function MyBooking() {
   const navigate = useNavigate();
-  const [bookings, setBookings] = useState([]);
+  const dispatch = useDispatch();
+  const { isLoggedIn, user } = useSelector((state) => state.auth);
+  const { items: allBookingsRaw, fetchLoading, updateLoading, error } = useSelector((state) => state.booking);
+  const {
+    items: servicesList,
+    loading: servicesLoading,
+    error: servicesError,
+  } = useSelector((state) => state.services);
+  const {
+    items: packagesList,
+    loading: packagesLoading,
+    error: packagesError,
+  } = useSelector((state) => state.packages);
+
   const [showEditModal, setShowEditModal] = useState(false);
   const [editDate, setEditDate] = useState('');
   const [editTime, setEditTime] = useState('9:00 AM');
   const [bookingToEdit, setBookingToEdit] = useState(null);
   const [editServices, setEditServices] = useState([]);
   const [serviceToAdd, setServiceToAdd] = useState('');
-  const [allOptions, setAllOptions] = useState([]);
 
   useEffect(() => {
-    const isLoggedIn = localStorage.getItem('glowNest_isLoggedIn') === 'true';
-    const userEmail = localStorage.getItem('glowNest_userEmail');
-
-    if (!isLoggedIn || !userEmail) {
+    if (!isLoggedIn || !user || !user.email) {
       navigate('/login');
       return;
     }
 
-    const fetchOptions = async () => {
-      try {
-        const [servicesRes, packagesRes] = await Promise.all([
-          api.get('/services'),
-          api.get('/packages')
-        ]);
-        const options = [
-          ...servicesRes.map(s => ({ name: s.title, price: parseInt(String(s.price).replace(/[^0-9]/g, ''), 10) || 0 })),
-          ...packagesRes.map(p => ({ name: p.name, price: p.numericPrice }))
-        ];
-        setAllOptions(options);
-      } catch (err) {
-        console.error('Failed to fetch options', err);
-      }
-    };
-    fetchOptions();
+    dispatch(fetchServices());
+    dispatch(fetchPackages());
+    dispatch(fetchBookings());
+  }, [dispatch, navigate, isLoggedIn, user]);
 
-    const fetchBookings = async () => {
-      try {
-        const allBookingsRaw = await api.get('/bookings');
-        const now = new Date();
-        const twoDaysInMs = 2 * 24 * 60 * 60 * 1000;
+  const userEmail = user && user.email ? user.email.toLowerCase() : '';
 
-        const allBookings = allBookingsRaw.filter(b => {
-          try {
-            const bookingDateTime = new Date(b.date + ' ' + b.time);
-            if (bookingDateTime > now) return true;
-            return (now - bookingDateTime) < twoDaysInMs;
-          } catch (e) {
-            return true;
-          }
-        });
+  const allOptions = [
+    ...servicesList.map((s) => ({
+      name: s.title,
+      price: parseInt(String(s.price).replace(/[^0-9]/g, ''), 10) || 0,
+    })),
+    ...packagesList.map((p) => ({
+      name: p.name,
+      price: p.numericPrice,
+    })),
+  ];
 
-        const userBookings = allBookings.filter(b => b.email === userEmail);
-        userBookings.sort((a, b) => new Date(b.bookedAt) - new Date(a.bookedAt));
-        setBookings(userBookings);
-      } catch (err) {
-        console.error('Failed to fetch bookings', err);
-      }
-    };
-    fetchBookings();
-  }, [navigate]);
+  const now = new Date();
+  const twoDaysInMs = 2 * 24 * 60 * 60 * 1000;
+
+  const filteredBookings = allBookingsRaw.filter((b) => {
+    try {
+      const bookingDateTime = new Date(b.date + ' ' + b.time);
+      if (bookingDateTime > now) return true;
+      return (now - bookingDateTime) < twoDaysInMs;
+    } catch (e) {
+      return true;
+    }
+  });
+
+  const bookings = filteredBookings
+    .filter((b) => b.email && b.email.toLowerCase() === userEmail)
+    .sort((a, b) => new Date(b.bookedAt) - new Date(a.bookedAt));
 
   const handleCancelBooking = async (id) => {
+    if (updateLoading) return;
     const booking = bookings.find(b => b.id === id);
-    if (!booking) return;
+    if (!booking || booking.bookingStatus === 'Cancelled' || booking.isRemoved) return;
 
     const bookedAtTime = new Date(booking.bookedAt || (booking.date + ' ' + booking.time));
     const now = new Date();
@@ -88,8 +93,38 @@ export default function MyBooking() {
     }
 
     try {
-      await api.patch(`/bookings/${id}`, { bookingStatus: 'Cancelled' });
-      setBookings(bookings.map(b => b.id === id ? { ...b, bookingStatus: 'Cancelled' } : b));
+      const removedAt = new Date().toISOString();
+      await dispatch(
+        updateBooking({
+          id,
+          updates: {
+            bookingStatus: 'Cancelled',
+            isRemoved: true,
+            removedAt: removedAt,
+          },
+        })
+      ).unwrap();
+
+      try {
+        await dispatch(
+          createBookingActivity({
+            id: 'ACT-' + Date.now(),
+            type: 'Removed',
+            bookingId: booking.id,
+            customerName: booking.name || (user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : 'Customer'),
+            customerEmail: booking.email,
+            services: booking.services || [],
+            bookingDate: booking.date,
+            bookingTime: booking.time,
+            total: booking.total,
+            activityAt: removedAt,
+            status: 'Removed',
+          })
+        ).unwrap();
+      } catch (actErr) {
+        console.error('Failed to save removed booking activity', actErr);
+      }
+
       if (window.showAppToast) window.showAppToast('Booking cancelled successfully', 'success');
     } catch (err) {
       console.error('Failed to cancel booking', err);
@@ -132,6 +167,7 @@ export default function MyBooking() {
   };
 
   const handleConfirmEdit = async () => {
+    if (updateLoading) return;
     if (!editDate || !editTime) {
       if (window.showAppAlert) window.showAppAlert('Please select both date and time.');
       return;
@@ -143,6 +179,13 @@ export default function MyBooking() {
 
     const prevBooking = bookings.find(b => b.id === bookingToEdit);
     if (prevBooking) {
+      const previousDetails = {
+        services: prevBooking.services || [],
+        date: prevBooking.date,
+        time: prevBooking.time,
+        total: prevBooking.total,
+      };
+
       const newTotal = editServices.reduce((sum, s) => sum + s.price, 0);
       const amountPaid = prevBooking.amountPaid !== undefined 
         ? prevBooking.amountPaid 
@@ -169,8 +212,31 @@ export default function MyBooking() {
       };
 
       try {
-        await api.patch(`/bookings/${bookingToEdit}`, updates);
-        setBookings(bookings.map(b => b.id === bookingToEdit ? { ...b, ...updates } : b));
+        await dispatch(updateBooking({ id: bookingToEdit, updates })).unwrap();
+
+        try {
+          await dispatch(
+            createBookingActivity({
+              id: 'ACT-' + Date.now(),
+              type: 'Edited',
+              bookingId: prevBooking.id,
+              customerName: prevBooking.name || (user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : 'Customer'),
+              customerEmail: prevBooking.email,
+              previousDetails: previousDetails,
+              updatedDetails: {
+                services: editServices,
+                date: formattedDate,
+                time: editTime,
+                total: newTotal,
+              },
+              activityAt: new Date().toISOString(),
+              status: 'Edited',
+            })
+          ).unwrap();
+        } catch (actErr) {
+          console.error('Failed to save edited booking activity', actErr);
+        }
+
         setShowEditModal(false);
         setBookingToEdit(null);
         if (window.showAppToast) window.showAppToast('Booking updated successfully', 'success');
@@ -241,7 +307,22 @@ export default function MyBooking() {
         </div>
 
         <div className="bookings-table-wrapper">
-          {bookings.length === 0 ? (
+          {fetchLoading && bookings.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '5rem 2rem' }}>
+              <div style={{ fontSize: '3rem', marginBottom: '1rem', color: 'var(--color-primary)' }}>
+                <i className="fa-solid fa-spinner fa-spin"></i>
+              </div>
+              <h3>Loading your bookings...</h3>
+              <p style={{ color: 'var(--color-text-muted)' }}>Please wait while we fetch your appointments.</p>
+            </div>
+          ) : error && bookings.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '5rem 2rem' }}>
+              <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>⚠️</div>
+              <h3>Unable to load bookings</h3>
+              <p style={{ color: 'var(--color-text-muted)', marginBottom: '1.5rem' }}>{error}</p>
+              <button className="btn btn-primary" onClick={() => dispatch(fetchBookings())}>Retry</button>
+            </div>
+          ) : bookings.length === 0 ? (
             <div id="noBookings" style={{ textAlign: 'center', padding: '5rem 2rem' }}>
               <div style={{ fontSize: '4rem', marginBottom: '1.5rem', opacity: 0.5 }}>
                 <i className="fa-solid fa-calendar-days" style={{ color: 'var(--color-primary-light)' }}></i>
@@ -363,6 +444,23 @@ export default function MyBooking() {
                       setServiceToAdd('');
                     }} style={{ background: 'var(--color-secondary)', color: 'white', border: 'none', padding: '0 15px', borderRadius: '4px', cursor: 'pointer' }}>Add</button>
                   </div>
+                  {(servicesError || packagesError) && (
+                    <div style={{ background: '#fee2e2', color: '#dc2626', padding: '8px 12px', borderRadius: '6px', marginTop: '8px', fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                      <span>⚠️ Could not load all options ({servicesError || packagesError}).</span>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                        disabled={servicesLoading || packagesLoading}
+                        onClick={() => {
+                          if (servicesError) dispatch(fetchServices());
+                          if (packagesError) dispatch(fetchPackages());
+                        }}
+                      >
+                        {servicesLoading || packagesLoading ? 'Retrying...' : 'Retry'}
+                      </button>
+                    </div>
+                  )}
                 </div>
                 {(() => {
                   const currentTotal = editServices.reduce((sum, s) => sum + s.price, 0);
@@ -413,7 +511,9 @@ export default function MyBooking() {
             </div>
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button className="btn btn-secondary" onClick={() => setShowEditModal(false)}>Cancel</button>
-              <button className="btn btn-primary" onClick={handleConfirmEdit}>Save Changes</button>
+              <button className="btn btn-primary" onClick={handleConfirmEdit} disabled={updateLoading}>
+                {updateLoading ? 'Saving...' : 'Save Changes'}
+              </button>
             </div>
           </div>
         </div>

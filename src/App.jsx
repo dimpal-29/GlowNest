@@ -25,6 +25,7 @@ import AdminServices from './admin/pages/AdminServices.jsx';
 import RequireAuth from './admin/components/RequireAuth.jsx';
 import AdminPackages from './admin/pages/AdminPackages.jsx';
 import AdminBookings from './admin/pages/AdminBookings.jsx';
+import AdminBookingActivity from './admin/pages/AdminBookingActivity.jsx';
 import AdminFeedbacks from './admin/pages/AdminFeedbacks.jsx';
 
 // ScrollToTop on route change
@@ -77,6 +78,7 @@ function AppContent({
           <Route path="/admin/services" element={<RequireAuth><AdminServices /></RequireAuth>} />
           <Route path="/admin/packages" element={<RequireAuth><AdminPackages /></RequireAuth>} />
           <Route path="/admin/bookings" element={<RequireAuth><AdminBookings /></RequireAuth>} />
+          <Route path="/admin/booking-activity" element={<RequireAuth><AdminBookingActivity /></RequireAuth>} />
           <Route path="/admin/feedbacks" element={<RequireAuth><AdminFeedbacks /></RequireAuth>} />
         </Routes>
       </main>

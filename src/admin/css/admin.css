@@ -393,11 +393,14 @@
   letter-spacing: 0.5px;
 }
 
-.admin-badge.pending { background-color: rgba(243, 156, 18, 0.12); color: var(--color-warning); }
-.admin-badge.confirmed { background-color: rgba(184, 134, 11, 0.12); color: var(--color-gold); }
-.admin-badge.completed { background-color: rgba(76, 175, 80, 0.12); color: var(--color-success); }
-.admin-badge.cancelled { background-color: rgba(231, 76, 60, 0.12); color: var(--color-error); }
-.admin-badge.paid { background-color: rgba(76, 175, 80, 0.12); color: var(--color-success); }
+.admin-badge.pending { background-color: rgba(241, 196, 15, 0.18); color: #b7950b; }
+.admin-badge.confirmed { background-color: rgba(52, 152, 219, 0.14); color: #2471a3; }
+.admin-badge.upcoming { background-color: rgba(155, 89, 182, 0.14); color: #7d3c98; }
+.admin-badge.completed { background-color: rgba(76, 175, 80, 0.14); color: #2e7d32; }
+.admin-badge.cancelled { background-color: rgba(149, 165, 166, 0.18); color: #616a6b; }
+.admin-badge.paid { background-color: rgba(76, 175, 80, 0.14); color: #2e7d32; }
+.admin-badge.partially-paid { background-color: rgba(230, 126, 34, 0.14); color: #d35400; }
+.admin-badge.unpaid { background-color: rgba(231, 76, 60, 0.14); color: #c0392b; }
 
 /* Modals for Add/Edit Forms */
 .admin-modal-overlay {

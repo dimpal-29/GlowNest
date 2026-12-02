@@ -1,13 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../../api';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  fetchPackages,
+  addPackage,
+  updatePackage,
+  deletePackage,
+} from '../../store/slices/packagesSlice.js';
 import AdminSidebar from '../components/AdminSidebar.jsx';
 import AdminNavbar from '../components/AdminNavbar.jsx';
 import '../css/admin.css';
 
 export default function AdminPackages() {
+  const dispatch = useDispatch();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [packages, setPackages] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { items: packages, loading, mutationLoading, error } = useSelector((state) => state.packages);
 
   // Modal states
   const [modalOpen, setModalOpen] = useState(false);
@@ -29,21 +35,9 @@ export default function AdminPackages() {
   // Package features sub-state
   const [features, setFeatures] = useState([{ text: '', included: true }]);
 
-  const fetchPackages = async () => {
-    try {
-      setLoading(true);
-      const data = await api.get('/packages');
-      setPackages(data);
-    } catch (err) {
-      console.error('Error fetching packages:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchPackages();
-  }, []);
+    dispatch(fetchPackages());
+  }, [dispatch]);
 
   const openAddModal = () => {
     setEditMode(false);
@@ -75,7 +69,7 @@ export default function AdminPackages() {
       numericPrice: pkg.numericPrice,
       popular: pkg.popular || false
     });
-    setFeatures(pkg.features && pkg.features.length > 0 ? pkg.features : [{ text: '', included: true }]);
+    setFeatures(pkg.features && pkg.features.length > 0 ? pkg.features.map(f => ({ ...f })) : [{ text: '', included: true }]);
     setModalOpen(true);
   };
 
@@ -145,17 +139,16 @@ export default function AdminPackages() {
       };
 
       if (editMode) {
-        await api.patch(`/packages/${currentPackageId}`, payload);
+        await dispatch(updatePackage({ id: currentPackageId, payload })).unwrap();
         window.showAppToast('Package updated successfully', 'success');
       } else {
         // Generate high-end package id to prevent conflicts
         const newId = `pkg_${Date.now()}`;
-        await api.post('/packages', { ...payload, id: newId });
+        await dispatch(addPackage({ ...payload, id: newId })).unwrap();
         window.showAppToast('Package added successfully', 'success');
       }
 
       closeModal();
-      fetchPackages();
     } catch (err) {
       console.error('Error saving package:', err);
       window.showAppToast('Failed to save package', 'error');
@@ -167,9 +160,8 @@ export default function AdminPackages() {
     if (!confirmed) return;
 
     try {
-      await api.delete(`/packages/${pkgId}`);
+      await dispatch(deletePackage(pkgId)).unwrap();
       window.showAppToast('Package deleted successfully', 'success');
-      fetchPackages();
     } catch (err) {
       console.error('Error deleting package:', err);
       window.showAppToast('Failed to delete package', 'error');
@@ -193,9 +185,14 @@ export default function AdminPackages() {
             </div>
 
             <div className="admin-card-body">
-              {loading ? (
+              {loading && packages.length === 0 ? (
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '30vh', fontSize: '1.1rem', color: 'var(--color-primary)' }}>
                   <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '10px' }}></i> Loading Packages...
+                </div>
+              ) : error && packages.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '2rem', color: '#dc2626' }}>
+                  <p>{error}</p>
+                  <button className="btn btn-primary" onClick={() => dispatch(fetchPackages())}>Retry</button>
                 </div>
               ) : packages.length === 0 ? (
                 <p style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>No packages found. Add one to get started!</p>
@@ -451,8 +448,8 @@ export default function AdminPackages() {
                 <button type="button" className="btn btn-secondary btn-sm" onClick={closeModal}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary btn-sm">
-                  {editMode ? 'Save Changes' : 'Create Package'}
+                <button type="submit" className="btn btn-primary btn-sm" disabled={mutationLoading}>
+                  {mutationLoading ? 'Saving...' : (editMode ? 'Save Changes' : 'Create Package')}
                 </button>
               </div>
             </form>

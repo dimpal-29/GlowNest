@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { api } from '../../api.js';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchUserById } from '../../store/slices/usersSlice.js';
+import { fetchBookings } from '../../store/slices/bookingSlice.js';
+import { fetchFeedbacks } from '../../store/slices/feedbacksSlice.js';
 import AdminSidebar from '../components/AdminSidebar.jsx';
 import AdminNavbar from '../components/AdminNavbar.jsx';
 import '../css/admin.css';
@@ -85,43 +88,34 @@ const PaymentRow = ({ label, value, highlight }) => (
 export default function AdminUserDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [bookings, setBookings] = useState([]);
-  const [feedbacks, setFeedbacks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const dispatch = useDispatch();
+  const { selectedUser: user, detailLoading: userLoading } = useSelector((state) => state.users);
+  const { items: allBookings, fetchLoading: bookingsLoading } = useSelector((state) => state.booking);
+  const { items: allFeedbacks, loading: feedbacksLoading } = useSelector((state) => state.feedbacks);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [userData, allBookings, allFeedbacks] = await Promise.all([
-          api.get(`/users/${id}`),
-          api.get('/bookings'),
-          api.get('/feedbacks'),
-        ]);
-        setUser(userData);
+    dispatch(fetchUserById(id));
+    dispatch(fetchBookings());
+    dispatch(fetchFeedbacks());
+  }, [dispatch, id]);
 
-        const userBookings = allBookings.filter(
-          (b) => b.userId === id || b.email === userData.email
-        );
-        setBookings(userBookings.sort((a, b) => new Date(b.bookedAt) - new Date(a.bookedAt)));
-
-        const fullName = `${userData.firstName || ''} ${userData.lastName || ''}`.trim();
-        const userFeedbacks = allFeedbacks.filter(
-          (f) => f.email === userData.email || f.name === fullName
-        );
-        setFeedbacks(userFeedbacks.sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt)));
-      } catch (err) {
-        console.error('Error fetching user details:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, [id]);
+  const loading = userLoading || bookingsLoading || feedbacksLoading;
 
   // ── Derived stats ────────────────────────────────────────────────────────────
   const fullName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : '';
+
+  const bookings = user
+    ? allBookings
+        .filter((b) => b.userId === id || b.email === user.email)
+        .sort((a, b) => new Date(b.bookedAt) - new Date(a.bookedAt))
+    : [];
+
+  const feedbacks = user
+    ? allFeedbacks
+        .filter((f) => f.email === user.email || f.name === fullName)
+        .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
+    : [];
 
   const totalBookings = bookings.length;
   const completedBookings = bookings.filter((b) => b.bookingStatus === 'Completed').length;

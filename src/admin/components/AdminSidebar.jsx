@@ -74,6 +74,15 @@ export default function AdminSidebar({ isOpen, onClose }) {
           </NavLink>
 
           <NavLink
+            to="/admin/booking-activity"
+            className={({ isActive }) => `admin-menu-item ${isActive ? 'active' : ''}`}
+            onClick={onClose}
+          >
+            <i className="fa-solid fa-clock-rotate-left"></i>
+            <span>Booking Activity</span>
+          </NavLink>
+
+          <NavLink
             to="/admin/feedbacks"
             className={({ isActive }) => `admin-menu-item ${isActive ? 'active' : ''}`}
             onClick={onClose}

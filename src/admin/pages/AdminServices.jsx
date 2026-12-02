@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../../api';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  fetchServices,
+  addService,
+  updateService,
+  deleteService,
+} from '../../store/slices/servicesSlice.js';
 import AdminSidebar from '../components/AdminSidebar.jsx';
 import AdminNavbar from '../components/AdminNavbar.jsx';
 import '../css/admin.css';
@@ -14,9 +20,9 @@ const CATEGORY_LABELS = {
 };
 
 export default function AdminServices() {
+  const dispatch = useDispatch();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [services, setServices] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { items: services, loading, mutationLoading, error } = useSelector((state) => state.services);
 
   // Modal states
   const [modalOpen, setModalOpen] = useState(false);
@@ -33,21 +39,9 @@ export default function AdminServices() {
     image: ''
   });
 
-  const fetchServices = async () => {
-    try {
-      setLoading(true);
-      const data = await api.get('/services');
-      setServices(data);
-    } catch (err) {
-      console.error('Error fetching services:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchServices();
-  }, []);
+    dispatch(fetchServices());
+  }, [dispatch]);
 
   const openAddModal = () => {
     setEditMode(false);
@@ -113,17 +107,16 @@ export default function AdminServices() {
       };
 
       if (editMode) {
-        await api.patch(`/services/${currentServiceId}`, payload);
+        await dispatch(updateService({ id: currentServiceId, payload })).unwrap();
         window.showAppToast('Service updated successfully', 'success');
       } else {
         // Generate a random high-end service id to prevent conflicts
         const newId = `svc_${Date.now()}`;
-        await api.post('/services', { ...payload, id: newId });
+        await dispatch(addService({ ...payload, id: newId })).unwrap();
         window.showAppToast('Service added successfully', 'success');
       }
 
       closeModal();
-      fetchServices();
     } catch (err) {
       console.error('Error saving service:', err);
       window.showAppToast('Failed to save service', 'error');
@@ -135,9 +128,8 @@ export default function AdminServices() {
     if (!confirmed) return;
 
     try {
-      await api.delete(`/services/${serviceId}`);
+      await dispatch(deleteService(serviceId)).unwrap();
       window.showAppToast('Service deleted successfully', 'success');
-      fetchServices();
     } catch (err) {
       console.error('Error deleting service:', err);
       window.showAppToast('Failed to delete service', 'error');
@@ -161,9 +153,14 @@ export default function AdminServices() {
             </div>
             
             <div className="admin-card-body">
-              {loading ? (
+              {loading && services.length === 0 ? (
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '30vh', fontSize: '1.1rem', color: 'var(--color-primary)' }}>
                   <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '10px' }}></i> Loading Services...
+                </div>
+              ) : error && services.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '2rem', color: '#dc2626' }}>
+                  <p>{error}</p>
+                  <button className="btn btn-primary" onClick={() => dispatch(fetchServices())}>Retry</button>
                 </div>
               ) : services.length === 0 ? (
                 <p style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>No services found. Add one to get started!</p>
@@ -338,8 +335,8 @@ export default function AdminServices() {
                 <button type="button" className="btn btn-secondary btn-sm" onClick={closeModal}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary btn-sm">
-                  {editMode ? 'Save Changes' : 'Create Service'}
+                <button type="submit" className="btn btn-primary btn-sm" disabled={mutationLoading}>
+                  {mutationLoading ? 'Saving...' : (editMode ? 'Save Changes' : 'Create Service')}
                 </button>
               </div>
             </form>

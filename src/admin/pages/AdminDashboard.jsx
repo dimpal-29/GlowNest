@@ -1,68 +1,64 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../../api';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchBookings, getAutomaticBookingStatus } from '../../store/slices/bookingSlice.js';
+import { fetchUsers } from '../../store/slices/usersSlice.js';
+import { fetchServices } from '../../store/slices/servicesSlice.js';
+import { fetchPackages } from '../../store/slices/packagesSlice.js';
+import { fetchFeedbacks } from '../../store/slices/feedbacksSlice.js';
 import AdminSidebar from '../components/AdminSidebar.jsx';
 import AdminNavbar from '../components/AdminNavbar.jsx';
 import '../css/admin.css';
 
 export default function AdminDashboard() {
+  const dispatch = useDispatch();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [stats, setStats] = useState({
-    users: 0,
-    bookings: 0,
-    revenue: 0,
-    services: 0,
-    packages: 0,
-    feedbacks: 0
-  });
-  const [recentBookings, setRecentBookings] = useState([]);
-  const [recentFeedbacks, setRecentFeedbacks] = useState([]);
-  const [loading, setLoading] = useState(true);
+
+  const { items: allBookings, fetchLoading: bookingsLoading, error: bookingsError } = useSelector((state) => state.booking);
+  const { items: usersList, loading: usersLoading, error: usersError } = useSelector((state) => state.users);
+  const { items: servicesList, loading: servicesLoading, error: servicesError } = useSelector((state) => state.services);
+  const { items: packagesList, loading: packagesLoading, error: packagesError } = useSelector((state) => state.packages);
+  const { items: feedbacksList, loading: feedbacksLoading, error: feedbacksError } = useSelector((state) => state.feedbacks);
+
+  const loadDashboardData = () => {
+    dispatch(fetchBookings());
+    dispatch(fetchUsers());
+    dispatch(fetchServices());
+    dispatch(fetchPackages());
+    dispatch(fetchFeedbacks());
+  };
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        setLoading(true);
-        const [usersData, bookingsData, servicesData, packagesData, feedbacksData] = await Promise.all([
-          api.get('/users'),
-          api.get('/bookings'),
-          api.get('/services'),
-          api.get('/packages'),
-          api.get('/feedbacks')
-        ]);
+    loadDashboardData();
+  }, [dispatch]);
 
-        // Calculate total revenue from all bookings
-        const totalRevenue = bookingsData.reduce((acc, booking) => acc + (booking.total || 0), 0);
+  const activeBookings = allBookings.filter(
+    (b) => !b.isRemoved && b.bookingStatus !== 'Cancelled'
+  );
+  const totalRevenue = activeBookings.reduce((acc, booking) => acc + (booking.total || 0), 0);
+  const recentBookings = [...activeBookings]
+    .sort((a, b) => new Date(b.bookedAt) - new Date(a.bookedAt))
+    .slice(0, 5);
+  const recentFeedbacks = [...feedbacksList]
+    .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
+    .slice(0, 3);
 
-        setStats({
-          users: usersData.length,
-          bookings: bookingsData.length,
-          revenue: totalRevenue,
-          services: servicesData.length,
-          packages: packagesData.length,
-          feedbacks: feedbacksData.length
-        });
+  const stats = {
+    users: usersList.length,
+    bookings: activeBookings.length,
+    revenue: totalRevenue,
+    services: servicesList.length,
+    packages: packagesList.length,
+    feedbacks: feedbacksList.length
+  };
 
-        // Sort bookings by bookedAt date desc or slice recent ones (take last 5)
-        const sortedBookings = [...bookingsData]
-          .sort((a, b) => new Date(b.bookedAt) - new Date(a.bookedAt))
-          .slice(0, 5);
-        setRecentBookings(sortedBookings);
-
-        // Take last 3 feedbacks
-        const sortedFeedbacks = [...feedbacksData]
-          .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
-          .slice(0, 3);
-        setRecentFeedbacks(sortedFeedbacks);
-
-      } catch (err) {
-        console.error('Error fetching dashboard metrics:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchDashboardData();
-  }, []);
+  const isAnyLoading = bookingsLoading || usersLoading || servicesLoading || packagesLoading || feedbacksLoading;
+  const hasNoData =
+    allBookings.length === 0 &&
+    usersList.length === 0 &&
+    servicesList.length === 0 &&
+    packagesList.length === 0 &&
+    feedbacksList.length === 0;
+  const dashboardError = bookingsError || usersError || servicesError || packagesError || feedbacksError;
 
   return (
     <div className="admin-layout">
@@ -72,12 +68,27 @@ export default function AdminDashboard() {
         <AdminNavbar title="Dashboard" onToggleSidebar={() => setSidebarOpen(true)} />
 
         <div className="admin-content">
-          {loading ? (
+          {isAnyLoading && hasNoData ? (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '50vh', fontSize: '1.2rem', color: 'var(--color-primary-dark)', fontWeight: '600' }}>
               <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '10px' }}></i> Loading Dashboard Data...
             </div>
+          ) : dashboardError && hasNoData ? (
+            <div className="admin-card">
+              <div className="admin-card-body" style={{ textAlign: 'center', padding: '2rem', color: '#dc2626' }}>
+                <p>{dashboardError}</p>
+                <button className="btn btn-primary" onClick={loadDashboardData}>Retry</button>
+              </div>
+            </div>
           ) : (
             <>
+              {dashboardError && (
+                <div className="admin-card" style={{ marginBottom: '20px' }}>
+                  <div className="admin-card-body" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', color: '#dc2626' }}>
+                    <span>⚠️ Some dashboard data could not be refreshed ({dashboardError}).</span>
+                    <button className="btn btn-primary btn-sm" onClick={loadDashboardData}>Retry</button>
+                  </div>
+                </div>
+              )}
               {/* Metrics Stats Grid */}
               <div className="admin-stats-grid">
                 <div className="admin-stat-card">
@@ -163,24 +174,28 @@ export default function AdminDashboard() {
                             </tr>
                           </thead>
                           <tbody>
-                            {recentBookings.map((booking) => (
-                              <tr key={booking.id}>
-                                <td>
-                                  <div style={{ fontWeight: 600 }}>{booking.name}</div>
-                                  <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{booking.email}</span>
-                                </td>
-                                <td>
-                                  <div>{booking.date}</div>
-                                  <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{booking.time}</span>
-                                </td>
-                                <td style={{ fontWeight: 600, color: 'var(--color-gold)' }}>₹{booking.total}</td>
-                                <td>
-                                  <span className={`admin-badge ${booking.bookingStatus.toLowerCase()}`}>
-                                    {booking.bookingStatus}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
+                            {recentBookings.map((booking) => {
+                              const autoStatus = getAutomaticBookingStatus(booking);
+                              const badgeClass = autoStatus.toLowerCase().replace(/\s+/g, '-');
+                              return (
+                                <tr key={booking.id}>
+                                  <td>
+                                    <div style={{ fontWeight: 600 }}>{booking.name}</div>
+                                    <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{booking.email}</span>
+                                  </td>
+                                  <td>
+                                    <div>{booking.date}</div>
+                                    <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{booking.time}</span>
+                                  </td>
+                                  <td style={{ fontWeight: 600, color: 'var(--color-gold)' }}>₹{booking.total}</td>
+                                  <td>
+                                    <span className={`admin-badge ${badgeClass}`}>
+                                      {autoStatus}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>

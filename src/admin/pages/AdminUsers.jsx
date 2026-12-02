@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { api } from '../../api.js';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchUsers } from '../../store/slices/usersSlice.js';
+import { fetchBookings } from '../../store/slices/bookingSlice.js';
 import AdminSidebar from '../components/AdminSidebar.jsx';
 import AdminNavbar from '../components/AdminNavbar.jsx';
 import { useNavigate } from 'react-router-dom';
@@ -8,29 +10,18 @@ import '../css/admin.css';
 const na = (val) => (val !== undefined && val !== null && val !== '' ? val : 'Not Available');
 
 export default function AdminUsers() {
-  const [users, setUsers] = useState([]);
-  const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const dispatch = useDispatch();
+  const { items: users, loading: usersLoading, error: usersError } = useSelector((state) => state.users);
+  const { items: bookings, fetchLoading: bookingsLoading } = useSelector((state) => state.booking);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [usersData, bookingsData] = await Promise.all([
-          api.get('/users'),
-          api.get('/bookings'),
-        ]);
-        setUsers(usersData);
-        setBookings(bookingsData);
-      } catch (err) {
-        console.error('Error fetching users:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+    dispatch(fetchUsers());
+    dispatch(fetchBookings());
+  }, [dispatch]);
+
+  const loading = (usersLoading || bookingsLoading) && users.length === 0;
 
   // Compute per-user stats from bookings
   const getUserStats = (user) => {
@@ -64,6 +55,19 @@ export default function AdminUsers() {
               {loading ? (
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '30vh', fontSize: '1.1rem', color: 'var(--color-primary)' }}>
                   <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '10px' }}></i> Loading Users...
+                </div>
+              ) : usersError && users.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '40px', color: '#dc2626' }}>
+                  <p>{usersError}</p>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => {
+                      dispatch(fetchUsers());
+                      dispatch(fetchBookings());
+                    }}
+                  >
+                    Retry
+                  </button>
                 </div>
               ) : users.length === 0 ? (
                 <p style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '40px' }}>

@@ -2,7 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchUserById } from '../../store/slices/usersSlice.js';
-import { fetchBookings } from '../../store/slices/bookingSlice.js';
+import {
+  fetchBookings,
+  getAutomaticBookingStatus,
+  getAutomaticPaymentStatus,
+} from '../../store/slices/bookingSlice.js';
 import { fetchFeedbacks } from '../../store/slices/feedbacksSlice.js';
 import AdminSidebar from '../components/AdminSidebar.jsx';
 import AdminNavbar from '../components/AdminNavbar.jsx';
@@ -118,13 +122,13 @@ export default function AdminUserDetail() {
     : [];
 
   const totalBookings = bookings.length;
-  const completedBookings = bookings.filter((b) => b.bookingStatus === 'Completed').length;
-  const cancelledBookings = bookings.filter((b) => b.bookingStatus === 'Cancelled').length;
+  const completedBookings = bookings.filter((b) => getAutomaticBookingStatus(b) === 'Completed').length;
+  const cancelledBookings = bookings.filter((b) => getAutomaticBookingStatus(b) === 'Cancelled').length;
 
   const totalSpent     = bookings.reduce((s, b) => s + (Number(b.amountPaid) || 0), 0);
-  const paidCount      = bookings.filter((b) => b.paymentStatus === 'Paid').length;
-  const partialCount   = bookings.filter((b) => b.paymentStatus === 'Partially Paid').length;
-  const pendingCount   = bookings.filter((b) => b.paymentStatus === 'Pending').length;
+  const paidCount      = bookings.filter((b) => getAutomaticPaymentStatus(b) === 'Paid').length;
+  const partialCount   = bookings.filter((b) => getAutomaticPaymentStatus(b) === 'Partially Paid').length;
+  const pendingCount   = bookings.filter((b) => getAutomaticPaymentStatus(b) === 'Unpaid').length;
   const balanceTotal   = bookings.reduce((s, b) => s + (Number(b.balanceRemaining) || 0), 0);
 
   const lastBookingDate = bookings.length > 0
@@ -272,10 +276,10 @@ export default function AdminUserDetail() {
                     </thead>
                     <tbody>
                       {bookings.map((b) => {
-                        const bookingStatusClass = (b.bookingStatus || '').toLowerCase();
-                        const paymentStatusClass =
-                          b.paymentStatus === 'Paid' ? 'completed' :
-                          b.paymentStatus === 'Partially Paid' ? 'pending' : 'cancelled';
+                        const autoBookingStatus = getAutomaticBookingStatus(b);
+                        const bookingStatusClass = autoBookingStatus.toLowerCase().replace(/\s+/g, '-');
+                        const autoPaymentStatus = getAutomaticPaymentStatus(b);
+                        const paymentStatusClass = autoPaymentStatus.toLowerCase().replace(/\s+/g, '-');
 
                         return (
                           <tr key={b.id}>
@@ -310,12 +314,12 @@ export default function AdminUserDetail() {
                             </td>
                             <td>
                               <span className={`admin-badge ${bookingStatusClass}`}>
-                                {na(b.bookingStatus)}
+                                {autoBookingStatus}
                               </span>
                             </td>
                             <td>
                               <span className={`admin-badge ${paymentStatusClass}`}>
-                                {na(b.paymentStatus)}
+                                {autoPaymentStatus}
                               </span>
                             </td>
                           </tr>

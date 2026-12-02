@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { api } from '../../api';
+import { getErrorMessage } from '../../utils/errorHelper.js';
 
 // Helper: Password ko SHA-256 mein hash karne ke liye (existing Login/Register logic)
 async function hashPassword(pw) {
@@ -8,18 +9,6 @@ async function hashPassword(pw) {
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-// Helper: Axios error se simple message nikalne ke liye
-function getErrorMessage(error, defaultMessage) {
-  if (error.response && error.response.data && error.response.data.message) {
-    return error.response.data.message;
-  } else if (error.response && error.response.data && error.response.data.error) {
-    return error.response.data.error;
-  } else if (error.message) {
-    return error.message;
-  }
-  return defaultMessage;
 }
 
 // Helper: Page refresh par localStorage se auth state load karne ke liye

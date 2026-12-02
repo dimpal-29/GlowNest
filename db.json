@@ -46,6 +46,14 @@
       "phone": "8523697412",
       "password": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
       "id": "LmX5U_2G-dw"
+    },
+    {
+      "firstName": "shila",
+      "lastName": "patel",
+      "email": "shila@gmail.com",
+      "phone": "7896541230",
+      "password": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+      "id": "by7NU6vN9pk"
     }
   ],
   "services": [
@@ -448,9 +456,11 @@
       "email": "mahek@gmail.com",
       "phone": "5232005321",
       "total": 3398,
-      "bookingStatus": "Confirmed",
+      "bookingStatus": "Cancelled",
       "paymentStatus": "Pending",
-      "bookedAt": "2026-06-16T08:52:46.153Z"
+      "bookedAt": "2026-06-16T08:52:46.153Z",
+      "isRemoved": true,
+      "removedAt": "2026-12-02T11:55:38.809Z"
     },
     {
       "id": "zhNXO5KqgWI",
@@ -466,9 +476,11 @@
       "email": "mahek@gmail.com",
       "phone": "9632587412",
       "total": 899,
-      "bookingStatus": "Confirmed",
+      "bookingStatus": "Cancelled",
       "paymentStatus": "Pending",
-      "bookedAt": "2026-06-16T08:53:24.868Z"
+      "bookedAt": "2026-06-16T08:53:24.868Z",
+      "isRemoved": true,
+      "removedAt": "2026-12-02T12:07:04.145Z"
     },
     {
       "id": "S0f9aMJKMiA",
@@ -484,7 +496,7 @@
       "email": "mahek@gmail.com",
       "phone": "9638527415",
       "total": 1299,
-      "bookingStatus": "Confirmed",
+      "bookingStatus": "Completed",
       "paymentStatus": "Pending",
       "bookedAt": "2026-06-16T08:59:29.281Z"
     },
@@ -506,7 +518,7 @@
       "email": "mahek@gmail.com",
       "phone": "9632587412",
       "total": 1798,
-      "bookingStatus": "Confirmed",
+      "bookingStatus": "Completed",
       "paymentStatus": "Paid",
       "bookedAt": "2026-06-16T09:00:51.589Z",
       "amountPaid": 1798,
@@ -724,11 +736,13 @@
       "email": "diya@gmail.com",
       "phone": "9638527412",
       "total": 4999,
-      "bookingStatus": "Confirmed",
+      "bookingStatus": "Cancelled",
       "paymentStatus": "Partially Paid",
       "bookedAt": "2026-09-11T08:20:58.517Z",
       "amountPaid": 2499.5,
-      "balanceRemaining": 2499.5
+      "balanceRemaining": 2499.5,
+      "isRemoved": true,
+      "removedAt": "2026-12-02T12:07:19.380Z"
     },
     {
       "id": "Lg-aTU5CzbI",
@@ -795,6 +809,94 @@
       "balanceRemaining": 0,
       "isRemoved": true,
       "removedAt": "2026-12-02T05:41:25.608Z"
+    },
+    {
+      "id": "FBBbEcTrht4",
+      "services": [
+        {
+          "name": "Advanced Hair Styling",
+          "price": 899
+        }
+      ],
+      "date": "26 December 2026",
+      "time": "12:00 PM",
+      "name": "Disha N",
+      "email": "disha@gmail.com",
+      "phone": "9632587412",
+      "total": 899,
+      "bookingStatus": "Cancelled",
+      "paymentStatus": "Pending",
+      "bookedAt": "2026-12-02T11:21:46.763Z",
+      "isRemoved": true,
+      "removedAt": "2026-12-02T11:54:55.270Z"
+    },
+    {
+      "id": "FOnYdhG6vdI",
+      "services": [
+        {
+          "name": "Acne Control Facial",
+          "price": 1799
+        }
+      ],
+      "date": "17 December 2026",
+      "time": "12:00 PM",
+      "name": "Disha N",
+      "email": "disha@gmail.com",
+      "phone": "9632587412",
+      "total": 1799,
+      "amountPaid": 0,
+      "balanceRemaining": 1799,
+      "bookingStatus": "Cancelled",
+      "paymentStatus": "Pending",
+      "bookedAt": "2026-12-02T11:56:22.255Z",
+      "isRemoved": true,
+      "removedAt": "2026-12-02T11:57:34.891Z"
+    },
+    {
+      "id": "YJisDK6dFqM",
+      "services": [
+        {
+          "name": "Signature Radiance",
+          "price": 2999
+        },
+        {
+          "name": "Acne Control Facial",
+          "price": 1799
+        }
+      ],
+      "date": "5 December 2026",
+      "time": "12:00 PM",
+      "name": "Disha N",
+      "email": "disha@gmail.com",
+      "phone": "9632587412",
+      "total": 4798,
+      "amountPaid": 2399,
+      "balanceRemaining": 2399,
+      "bookingStatus": "Confirmed",
+      "paymentStatus": "Partially Paid",
+      "createdAt": "2026-12-02T12:21:27.115Z",
+      "bookedAt": "2026-12-02T12:21:27.115Z"
+    },
+    {
+      "id": "MXk_ygnMGhA",
+      "services": [
+        {
+          "name": "Signature Radiance",
+          "price": 2999
+        }
+      ],
+      "date": "17 December 2026",
+      "time": "02:30 PM",
+      "name": "Disha N",
+      "email": "disha@gmail.com",
+      "phone": "9632587412",
+      "total": 2999,
+      "amountPaid": 2999,
+      "balanceRemaining": 0,
+      "bookingStatus": "Confirmed",
+      "paymentStatus": "Paid",
+      "createdAt": "2026-12-02T12:22:27.292Z",
+      "bookedAt": "2026-12-02T12:22:27.292Z"
     }
   ],
   "payments": [],
@@ -925,6 +1027,100 @@
       "bookingTime": "03:30 PM",
       "total": 999,
       "activityAt": "2026-12-02T05:41:25.608Z",
+      "status": "Removed"
+    },
+    {
+      "id": "BOojORACGrY",
+      "type": "Removed",
+      "bookingId": "FBBbEcTrht4",
+      "customerName": "Disha N",
+      "customerEmail": "disha@gmail.com",
+      "services": [
+        {
+          "name": "Advanced Hair Styling",
+          "price": 899
+        }
+      ],
+      "bookingDate": "26 December 2026",
+      "bookingTime": "12:00 PM",
+      "total": 899,
+      "activityAt": "2026-12-02T11:54:55.270Z",
+      "status": "Removed"
+    },
+    {
+      "id": "USGEHaTSjY8",
+      "type": "Removed",
+      "bookingId": "fdiECeO_aIE",
+      "customerName": "Mahek Savaliya",
+      "customerEmail": "mahek@gmail.com",
+      "services": [
+        {
+          "name": "Advanced Hair Styling",
+          "price": 899
+        },
+        {
+          "name": "Global Hair Color",
+          "price": 2499
+        }
+      ],
+      "bookingDate": "17 June 2026",
+      "bookingTime": "11:00 AM",
+      "total": 3398,
+      "activityAt": "2026-12-02T11:55:38.809Z",
+      "status": "Removed"
+    },
+    {
+      "id": "FkTdXv75Crw",
+      "type": "Removed",
+      "bookingId": "FOnYdhG6vdI",
+      "customerName": "Disha N",
+      "customerEmail": "disha@gmail.com",
+      "services": [
+        {
+          "name": "Acne Control Facial",
+          "price": 1799
+        }
+      ],
+      "bookingDate": "17 December 2026",
+      "bookingTime": "12:00 PM",
+      "total": 1799,
+      "activityAt": "2026-12-02T11:57:34.891Z",
+      "status": "Removed"
+    },
+    {
+      "id": "9FOKVsW7ItE",
+      "type": "Removed",
+      "bookingId": "zhNXO5KqgWI",
+      "customerName": "Mahek Savaliya",
+      "customerEmail": "mahek@gmail.com",
+      "services": [
+        {
+          "name": "Advanced Hair Styling",
+          "price": 899
+        }
+      ],
+      "bookingDate": "17 June 2026",
+      "bookingTime": "10:30 AM",
+      "total": 899,
+      "activityAt": "2026-12-02T12:07:04.145Z",
+      "status": "Removed"
+    },
+    {
+      "id": "zt9YJer2vWU",
+      "type": "Removed",
+      "bookingId": "KId380HpjL8",
+      "customerName": "Diya patel",
+      "customerEmail": "diya@gmail.com",
+      "services": [
+        {
+          "name": "Premium Transformation",
+          "price": 4999
+        }
+      ],
+      "bookingDate": "12 September 2026",
+      "bookingTime": "09:00 AM",
+      "total": 4999,
+      "activityAt": "2026-12-02T12:07:19.380Z",
       "status": "Removed"
     }
   ],

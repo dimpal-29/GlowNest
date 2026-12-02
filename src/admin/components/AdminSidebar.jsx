@@ -23,7 +23,6 @@ export default function AdminSidebar({ isOpen, onClose }) {
       <aside className={`admin-sidebar ${isOpen ? 'active' : ''}`}>
         <div className="admin-sidebar-logo">
           <h2>GlowNest</h2>
-          <span>Admin Console</span>
         </div>
 
         <nav className="admin-sidebar-menu">

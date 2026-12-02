@@ -185,7 +185,9 @@ export default function Booking() {
       setSlotInfo(failedSlotInfo);
       return;
     }
-    const dateBookings = bookings.filter(b => b.date === dateString);
+    const dateBookings = bookings.filter(
+      (b) => b.date === dateString && !b.isRemoved && b.bookingStatus !== 'Cancelled'
+    );
 
     const timeCounts = {};
     dateBookings.forEach(b => {
@@ -276,8 +278,37 @@ export default function Booking() {
 
   // Confirm booking
   const confirmBooking = async () => {
+    // Re-check slot availability immediately before saving to reduce duplicate slot risk
+    try {
+      const latestBookings = await dispatch(fetchBookings()).unwrap();
+      const activeSlotCount = latestBookings.filter(
+        (b) =>
+          b.date === selectedDate &&
+          b.time === selectedTime &&
+          !b.isRemoved &&
+          b.bookingStatus !== 'Cancelled'
+      ).length;
+
+      if (activeSlotCount >= 6) {
+        if (window.showAppToast) {
+          window.showAppToast('This time slot is now full. Please select another time slot.', 'error');
+        }
+        await checkTimeslotAvailability(selectedDate);
+        setSelectedTime(null);
+        setCurrentStep(2);
+        return;
+      }
+    } catch (err) {
+      console.error('Failed to verify slot availability', err);
+      if (window.showAppToast) {
+        window.showAppToast('Failed to verify slot availability. Please try again.', 'error');
+      }
+      return;
+    }
+
     const id = 'GN-' + Date.now().toString().slice(-6);
     setBookingId(id);
+    const nowIso = new Date().toISOString();
 
     const booking = {
       id,
@@ -288,9 +319,12 @@ export default function Booking() {
       email: email,
       phone: phone,
       total: totalPrice,
-      bookingStatus: 'Confirmed',
+      amountPaid: 0,
+      balanceRemaining: totalPrice,
+      bookingStatus: 'Pending',
       paymentStatus: 'Pending',
-      bookedAt: new Date().toISOString()
+      createdAt: nowIso,
+      bookedAt: nowIso
     };
 
     try {
@@ -551,6 +585,10 @@ export default function Booking() {
               </div>
             </div>
 
+            <div style={{ marginTop: '24px', padding: '14px 18px', background: '#fff8e1', border: '1px solid rgba(193, 155, 69, 0.3)', borderRadius: '10px', color: 'var(--color-secondary)', fontSize: '0.9rem', lineHeight: 1.5 }}>
+              <i className="fa-solid fa-circle-info" style={{ color: 'var(--color-gold)', marginRight: '8px' }}></i>
+              <strong>Important:</strong> Your booking will be confirmed only after successful payment of at least 50% of the total booking amount. You can also pay the full amount in advance.
+            </div>
           </div>
         </div>
       </section>
@@ -560,8 +598,8 @@ export default function Booking() {
         <div className="modal-overlay" style={{ display: 'flex', position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.5)', zIndex: 9999, alignItems: 'center', justifyContent: 'center' }}>
           <div className="modal" style={{ background: '#fff', padding: '40px', borderRadius: '20px', textAlign: 'center', maxWidth: '450px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
             <div className="success-icon" style={{ fontSize: '3rem', marginBottom: '15px' }}>✅</div>
-            <h2>Booking Confirmed!</h2>
-            <p>Your appointment has been successfully booked. Redirecting to checkout...</p>
+            <h2>Booking Saved!</h2>
+            <p>Your booking details have been saved, and will be confirmed only after successful payment. Redirecting to checkout...</p>
             <div className="booking-id" style={{ fontFamily: 'monospace', fontSize: '1.2rem', fontWeight: 700, color: 'var(--color-primary)', marginTop: '15px' }}>{bookingId}</div>
           </div>
         </div>

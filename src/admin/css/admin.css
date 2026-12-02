@@ -402,6 +402,66 @@
 .admin-badge.partially-paid { background-color: rgba(230, 126, 34, 0.14); color: #d35400; }
 .admin-badge.unpaid { background-color: rgba(231, 76, 60, 0.14); color: #c0392b; }
 
+/* Compact action buttons inside Admin Bookings table */
+.admin-booking-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.admin-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.admin-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.admin-action-btn.complete {
+  background-color: rgba(46, 125, 50, 0.1);
+  color: #2e7d32;
+  border-color: rgba(46, 125, 50, 0.25);
+}
+
+.admin-action-btn.complete:hover:not(:disabled) {
+  background-color: #2e7d32;
+  color: #ffffff;
+}
+
+.admin-action-btn.cancel {
+  background-color: rgba(231, 76, 60, 0.08);
+  color: #c0392b;
+  border-color: rgba(231, 76, 60, 0.25);
+}
+
+.admin-action-btn.cancel:hover:not(:disabled) {
+  background-color: #c0392b;
+  color: #ffffff;
+}
+
+.admin-action-btn.reminder {
+  background-color: rgba(230, 126, 34, 0.12);
+  color: #d35400;
+  border-color: rgba(230, 126, 34, 0.3);
+}
+
+.admin-action-btn.reminder:hover:not(:disabled) {
+  background-color: #d35400;
+  color: #ffffff;
+}
+
 /* Modals for Add/Edit Forms */
 .admin-modal-overlay {
   position: fixed;

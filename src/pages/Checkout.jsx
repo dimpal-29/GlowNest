@@ -107,6 +107,11 @@ export default function Checkout() {
       return;
     }
 
+    if (booking.isRemoved || booking.bookingStatus === 'Cancelled') {
+      if (window.showAppToast) window.showAppToast('Cancelled bookings cannot be paid or confirmed.', 'error');
+      return;
+    }
+
     try {
       const randomId = 'TXN-' + Math.random().toString(36).substr(2, 9).toUpperCase();
       setTxId(randomId);
@@ -116,14 +121,28 @@ export default function Checkout() {
       const balanceRemaining = booking.total - newPaid;
       const paymentStatus = balanceRemaining > 0 ? 'Partially Paid' : 'Paid';
 
+      const paymentData = {
+        amountPaid: newPaid,
+        balanceRemaining: balanceRemaining,
+        paymentStatus: paymentStatus,
+      };
+
+      if (newPaid >= booking.total * 0.5 && booking.bookingStatus !== 'Completed') {
+        paymentData.bookingStatus = 'Confirmed';
+      }
+
+      if (paymentStatus === 'Paid' && balanceRemaining <= 0 && booking.paymentReminder) {
+        paymentData.paymentReminder = {
+          ...booking.paymentReminder,
+          resolved: true,
+          resolvedAt: new Date().toISOString(),
+        };
+      }
+
       await dispatch(
         updateBookingPayment({
           id: booking.id,
-          paymentData: {
-            amountPaid: newPaid,
-            balanceRemaining: balanceRemaining,
-            paymentStatus: paymentStatus,
-          },
+          paymentData,
         })
       ).unwrap();
 

@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
   fetchBookings,
   updateBooking,
+  createBookingActivity,
   getAutomaticPaymentStatus,
   getAutomaticBookingStatus,
 } from '../../store/slices/bookingSlice.js';
@@ -23,16 +24,132 @@ export default function AdminBookings() {
     .filter((b) => !b.isRemoved && b.bookingStatus !== 'Cancelled')
     .sort((a, b) => new Date(b.bookedAt) - new Date(a.bookedAt));
 
-  const handleConfirmBooking = async (bookingId) => {
+  const handleMarkCompleted = async (bookingId) => {
     if (updateLoading) return;
+    const confirmed = await window.showAppConfirm('Mark this booking as Completed?');
+    if (!confirmed) return;
+
     try {
       await dispatch(
-        updateBooking({ id: bookingId, updates: { bookingStatus: 'Confirmed' } })
+        updateBooking({ id: bookingId, updates: { bookingStatus: 'Completed' } })
       ).unwrap();
-      window.showAppToast('Booking status updated to Confirmed', 'success');
+      window.showAppToast('Booking marked as Completed', 'success');
     } catch (err) {
-      console.error('Error confirming booking:', err);
-      window.showAppToast('Failed to confirm booking', 'error');
+      console.error('Error marking booking completed:', err);
+      window.showAppToast('Failed to update booking status', 'error');
+    }
+  };
+
+  const handleCancelBooking = async (booking) => {
+    if (updateLoading) return;
+    const confirmed = await window.showAppConfirm('Are you sure you want to cancel this booking?');
+    if (!confirmed) return;
+
+    try {
+      const removedAt = new Date().toISOString();
+      await dispatch(
+        updateBooking({
+          id: booking.id,
+          updates: {
+            bookingStatus: 'Cancelled',
+            isRemoved: true,
+            removedAt: removedAt,
+          },
+        })
+      ).unwrap();
+
+      try {
+        await dispatch(
+          createBookingActivity({
+            id: 'ACT-' + Date.now(),
+            type: 'Removed',
+            bookingId: booking.id,
+            customerName: booking.name || 'Customer',
+            customerEmail: booking.email,
+            services: booking.services || [],
+            bookingDate: booking.date,
+            bookingTime: booking.time,
+            total: booking.total,
+            activityAt: removedAt,
+            status: 'Removed',
+          })
+        ).unwrap();
+      } catch (actErr) {
+        console.error('Failed to save removed booking activity', actErr);
+      }
+
+      window.showAppToast('Booking cancelled successfully', 'success');
+    } catch (err) {
+      console.error('Error cancelling booking:', err);
+      window.showAppToast('Failed to cancel booking', 'error');
+    }
+  };
+
+  const getPaymentBreakdown = (booking) => {
+    const totalAmount = Number(booking.total) || 0;
+    const autoPaymentStatus = getAutomaticPaymentStatus(booking);
+    let paidAmount = 0;
+
+    if (booking.amountPaid !== undefined && booking.amountPaid !== null && !Number.isNaN(Number(booking.amountPaid))) {
+      paidAmount = Number(booking.amountPaid);
+    } else if (booking.balanceRemaining !== undefined && booking.balanceRemaining !== null && !Number.isNaN(Number(booking.balanceRemaining))) {
+      paidAmount = totalAmount - Number(booking.balanceRemaining);
+    } else if (autoPaymentStatus === 'Paid') {
+      paidAmount = totalAmount;
+    }
+
+    const remainingAmount = Math.max(0, totalAmount - paidAmount);
+    return { totalAmount, paidAmount, remainingAmount, autoPaymentStatus };
+  };
+
+  const formatCreatedAt = (timestamp) => {
+    if (!timestamp) return 'Not Available';
+    try {
+      return new Date(timestamp).toLocaleString('en-IN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+    } catch (e) {
+      return timestamp;
+    }
+  };
+
+  const handleSendReminder = async (booking) => {
+    if (updateLoading) return;
+    if (
+      booking.isRemoved ||
+      booking.bookingStatus === 'Cancelled' ||
+      booking.bookingStatus === 'Completed' ||
+      booking.bookingStatus === 'Pending'
+    ) {
+      return;
+    }
+
+    const { remainingAmount, autoPaymentStatus } = getPaymentBreakdown(booking);
+    if (autoPaymentStatus !== 'Partially Paid' || remainingAmount <= 0) {
+      return;
+    }
+
+    try {
+      const reminderPayload = {
+        sent: true,
+        amount: remainingAmount,
+        message: `Payment Reminder: Your booking has a remaining balance of ₹${remainingAmount.toLocaleString('en-IN')}. Please complete your payment to avoid any booking issues.`,
+        sentAt: new Date().toISOString(),
+        resolved: false,
+      };
+
+      await dispatch(
+        updateBooking({
+          id: booking.id,
+          updates: { paymentReminder: reminderPayload },
+        })
+      ).unwrap();
+
+      window.showAppToast(`Payment reminder sent to ${booking.name || 'customer'}`, 'success');
+    } catch (err) {
+      console.error('Error sending payment reminder:', err);
+      window.showAppToast('Failed to send payment reminder', 'error');
     }
   };
 
@@ -77,10 +194,17 @@ export default function AdminBookings() {
                     </thead>
                     <tbody>
                       {bookings.map((booking) => {
-                        const autoPaymentStatus = getAutomaticPaymentStatus(booking);
+                        const { totalAmount, paidAmount, remainingAmount, autoPaymentStatus } = getPaymentBreakdown(booking);
                         const paymentBadgeClass = autoPaymentStatus.toLowerCase().replace(/\s+/g, '-');
                         const autoBookingStatus = getAutomaticBookingStatus(booking);
                         const bookingBadgeClass = autoBookingStatus.toLowerCase().replace(/\s+/g, '-');
+                        const canSendReminder =
+                          autoPaymentStatus === 'Partially Paid' &&
+                          remainingAmount > 0 &&
+                          !booking.isRemoved &&
+                          autoBookingStatus !== 'Pending' &&
+                          autoBookingStatus !== 'Completed' &&
+                          autoBookingStatus !== 'Cancelled';
 
                         return (
                           <tr key={booking.id}>
@@ -103,16 +227,44 @@ export default function AdminBookings() {
                               </div>
                             </td>
                             <td>
-                              <div style={{ fontWeight: 500 }}>{booking.date}</div>
+                              <div style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)', marginBottom: '4px' }}>
+                                <strong>Created:</strong> {formatCreatedAt(booking.createdAt || booking.bookedAt)}
+                              </div>
+                              <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                                Appointment: {booking.date}
+                              </div>
                               <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>⏱ {booking.time}</span>
                             </td>
                             <td>
-                              <strong style={{ color: 'var(--color-gold)', fontSize: '1rem' }}>₹{booking.total}</strong>
+                              <div style={{ fontSize: '0.82rem', lineHeight: 1.5, whiteSpace: 'nowrap' }}>
+                                <div>Total: <strong style={{ color: 'var(--color-gold)' }}>₹{totalAmount.toLocaleString('en-IN')}</strong></div>
+                                <div style={{ color: '#2e7d32' }}>Paid: <strong>₹{paidAmount.toLocaleString('en-IN')}</strong></div>
+                                <div style={{ color: remainingAmount > 0 ? '#c0392b' : 'var(--color-text-muted)' }}>
+                                  Remaining: <strong>₹{remainingAmount.toLocaleString('en-IN')}</strong>
+                                </div>
+                              </div>
                             </td>
                             <td>
-                              <span className={`admin-badge ${paymentBadgeClass}`}>
-                                {autoPaymentStatus}
-                              </span>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-start' }}>
+                                <span className={`admin-badge ${paymentBadgeClass}`}>
+                                  {autoPaymentStatus}
+                                </span>
+                                {canSendReminder && (
+                                  <button
+                                    type="button"
+                                    className="admin-action-btn reminder"
+                                    disabled={updateLoading}
+                                    onClick={() => handleSendReminder(booking)}
+                                  >
+                                    <i className="fa-solid fa-bell"></i> Send Payment Reminder
+                                  </button>
+                                )}
+                                {canSendReminder && booking.paymentReminder && booking.paymentReminder.sent && !booking.paymentReminder.resolved && (
+                                  <span style={{ fontSize: '0.72rem', color: '#d35400', fontWeight: 600 }}>
+                                    Reminder sent
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td>
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-start' }}>
@@ -120,16 +272,34 @@ export default function AdminBookings() {
                                   {autoBookingStatus}
                                 </span>
                                 {autoBookingStatus === 'Pending' && (
-                                  <button
-                                    type="button"
-                                    className="btn btn-primary"
-                                    style={{ padding: '4px 10px', fontSize: '0.75rem' }}
-                                    disabled={updateLoading}
-                                    onClick={() => handleConfirmBooking(booking.id)}
-                                  >
-                                    Confirm
-                                  </button>
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
+                                    Awaiting 50% payment
+                                  </span>
                                 )}
+                                <div className="admin-booking-actions">
+                                  {(autoBookingStatus === 'Confirmed' || autoBookingStatus === 'Upcoming') && (
+                                    <button
+                                      type="button"
+                                      className="admin-action-btn complete"
+                                      disabled={updateLoading}
+                                      onClick={() => handleMarkCompleted(booking.id)}
+                                    >
+                                      <i className="fa-solid fa-check"></i> Mark Completed
+                                    </button>
+                                  )}
+                                  {(autoBookingStatus === 'Pending' || autoPaymentStatus === 'Unpaid') &&
+                                    autoBookingStatus !== 'Completed' &&
+                                    autoBookingStatus !== 'Cancelled' && (
+                                    <button
+                                      type="button"
+                                      className="admin-action-btn cancel"
+                                      disabled={updateLoading}
+                                      onClick={() => handleCancelBooking(booking)}
+                                    >
+                                      <i className="fa-solid fa-xmark"></i> Cancel
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             </td>
                           </tr>

@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { useDispatch, useSelector } from 'react-redux';
+import { submitFeedback } from '../store/slices/feedbacksSlice.js';
 import '../css/feedback.css';
 
 export default function Feedback() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { isLoggedIn } = useSelector((state) => state.auth);
+  const { submitLoading } = useSelector((state) => state.feedbacks);
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(null);
   const [message, setMessage] = useState('');
@@ -24,7 +28,6 @@ export default function Feedback() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const isLoggedIn = localStorage.getItem('glowNest_isLoggedIn') === 'true';
     if (!isLoggedIn) {
       const confirmed = await window.showAppConfirm('Please login first to submit your feedback.');
       if (confirmed) {
@@ -41,17 +44,13 @@ export default function Feedback() {
       submittedAt: new Date().toISOString()
     };
 
-    const saveFeedback = async () => {
-      try {
-        await api.post('/feedbacks', formData);
-        console.log('Feedback submitted:', formData);
-        setSubmitted(true);
-      } catch (err) {
-        console.error('Feedback submission failed', err);
-        if (window.showAppToast) window.showAppToast('Failed to submit feedback', 'error');
-      }
-    };
-    saveFeedback();
+    try {
+      await dispatch(submitFeedback(formData)).unwrap();
+      setSubmitted(true);
+    } catch (err) {
+      console.error('Feedback submission failed', err);
+      if (window.showAppToast) window.showAppToast('Failed to submit feedback', 'error');
+    }
   };
 
   return (
@@ -128,8 +127,8 @@ export default function Feedback() {
                 </div>
 
                 <div className="text-center">
-                  <button type="submit" className="btn btn-primary btn-lg w-100">
-                    Submit Feedback <i className="fa-solid fa-paper-plane" style={{ marginLeft: '8px' }}></i>
+                  <button type="submit" className="btn btn-primary btn-lg w-100" disabled={submitLoading}>
+                    {submitLoading ? 'Submitting...' : 'Submit Feedback'} <i className="fa-solid fa-paper-plane" style={{ marginLeft: '8px' }}></i>
                   </button>
                 </div>
               </form>

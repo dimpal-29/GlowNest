@@ -1,9 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchBookings, updateBooking, createBookingActivity } from '../store/slices/bookingSlice.js';
+import {
+  fetchBookings,
+  updateBooking,
+  createBookingActivity,
+  getAutomaticPaymentStatus,
+} from '../store/slices/bookingSlice.js';
 import { fetchServices } from '../store/slices/servicesSlice.js';
 import { fetchPackages } from '../store/slices/packagesSlice.js';
+import logoImg from '../assets/Logo.png';
 import '../css/auth.css';
 
 export default function MyBooking() {
@@ -28,6 +34,7 @@ export default function MyBooking() {
   const [bookingToEdit, setBookingToEdit] = useState(null);
   const [editServices, setEditServices] = useState([]);
   const [serviceToAdd, setServiceToAdd] = useState('');
+  const [invoiceBookingId, setInvoiceBookingId] = useState(null);
 
   useEffect(() => {
     if (!isLoggedIn || !user || !user.email) {
@@ -179,6 +186,33 @@ export default function MyBooking() {
 
     const prevBooking = bookings.find(b => b.id === bookingToEdit);
     if (prevBooking) {
+      if (formattedDate !== prevBooking.date || editTime !== prevBooking.time) {
+        try {
+          const latestBookings = await dispatch(fetchBookings()).unwrap();
+          const activeSlotCount = latestBookings.filter(
+            (b) =>
+              b.date === formattedDate &&
+              b.time === editTime &&
+              !b.isRemoved &&
+              b.bookingStatus !== 'Cancelled' &&
+              String(b.id) !== String(prevBooking.id)
+          ).length;
+
+          if (activeSlotCount >= 6) {
+            if (window.showAppAlert) {
+              window.showAppAlert('This time slot is full. Please choose another date or time.');
+            }
+            return;
+          }
+        } catch (slotErr) {
+          console.error('Failed to check slot availability', slotErr);
+          if (window.showAppToast) {
+            window.showAppToast('Failed to check slot availability. Please try again.', 'error');
+          }
+          return;
+        }
+      }
+
       const previousDetails = {
         services: prevBooking.services || [],
         date: prevBooking.date,
@@ -255,15 +289,25 @@ export default function MyBooking() {
     const payStatus = b.paymentStatus || 'Pending';
     let payStatusText = payStatus;
     let payStatusColor = '#FF9800';
-    const actualBalance = b.balanceRemaining !== undefined ? b.balanceRemaining : (payStatus === 'Partially Paid' || payStatus === 'Partial' ? b.total / 2 : 0);
-
-    let bookStatus = b.bookingStatus || 'Confirmed';
-    const bookingDateTime = new Date(b.date + ' ' + b.time);
-    const now = new Date();
-    if (bookStatus !== 'Cancelled' && bookingDateTime < now) {
-      bookStatus = 'Completed';
+    const totalAmount = Number(b.total) || 0;
+    let paidAmount = 0;
+    if (b.amountPaid !== undefined && b.amountPaid !== null && !Number.isNaN(Number(b.amountPaid))) {
+      paidAmount = Number(b.amountPaid);
+    } else if (b.balanceRemaining !== undefined && b.balanceRemaining !== null && !Number.isNaN(Number(b.balanceRemaining))) {
+      paidAmount = totalAmount - Number(b.balanceRemaining);
+    } else if (payStatus === 'Paid') {
+      paidAmount = totalAmount;
     }
 
+    let actualBalance = Math.max(0, totalAmount - paidAmount);
+    if (b.balanceRemaining !== undefined && b.balanceRemaining !== null && !Number.isNaN(Number(b.balanceRemaining))) {
+      actualBalance = Number(b.balanceRemaining);
+    } else if ((payStatus === 'Partially Paid' || payStatus === 'Partial') && paidAmount === 0) {
+      actualBalance = totalAmount / 2;
+    }
+
+    const bookStatus = b.bookingStatus || 'Confirmed';
+    const now = new Date();
     const isCancelled = bookStatus === 'Cancelled';
 
     if (isCancelled) {
@@ -284,7 +328,8 @@ export default function MyBooking() {
 
     let bookStatusColor = '#4CAF50';
     if (isCancelled) bookStatusColor = '#E74C3C';
-    if (bookStatus === 'Completed') bookStatusColor = '#2196F3';
+    else if (bookStatus === 'Completed') bookStatusColor = '#2196F3';
+    else if (bookStatus === 'Pending') bookStatusColor = '#FF9800';
 
     const bookedAtTime = new Date(b.bookedAt || (b.date + ' ' + b.time));
     const hoursSinceBooking = (now - bookedAtTime) / (1000 * 60 * 60);
@@ -295,7 +340,7 @@ export default function MyBooking() {
     if (isCancelled) lockMessage = "This booking has been cancelled.";
     if (isCompleted) lockMessage = "This booking is already completed.";
 
-    return { payStatusText, payStatusColor, bookStatus, bookStatusColor, isLocked, lockMessage, isCancelled, payStatus, actualBalance };
+    return { payStatusText, payStatusColor, bookStatus, bookStatusColor, isLocked, lockMessage, isCancelled, payStatus, actualBalance, paidAmount, totalAmount };
   };
 
   return (
@@ -304,6 +349,11 @@ export default function MyBooking() {
         <div className="modal-header">
           <h1>My Bookings</h1>
           <p>Manage your confirmed appointments and beauty schedule.</p>
+        </div>
+
+        <div style={{ marginBottom: '20px', padding: '14px 18px', background: '#fff8e1', border: '1px solid rgba(193, 155, 69, 0.3)', borderRadius: '10px', color: 'var(--color-secondary)', fontSize: '0.9rem', lineHeight: 1.5 }}>
+          <i className="fa-solid fa-circle-info" style={{ color: 'var(--color-gold)', marginRight: '8px' }}></i>
+          <strong>Important:</strong> Your booking will be confirmed only after successful payment of at least 50% of the total booking amount. You can also pay the full amount in advance.
         </div>
 
         <div className="bookings-table-wrapper">
@@ -343,24 +393,32 @@ export default function MyBooking() {
               </div>
 
               {bookings.map(b => {
-                const { payStatusText, payStatusColor, bookStatus, bookStatusColor, isLocked, lockMessage, isCancelled, payStatus, actualBalance } = getStatusDisplay(b);
+                const { payStatusText, payStatusColor, bookStatus, bookStatusColor, isLocked, lockMessage, isCancelled, payStatus, actualBalance, paidAmount, totalAmount } = getStatusDisplay(b);
+                const showReminder =
+                  b.paymentReminder &&
+                  b.paymentReminder.sent &&
+                  !b.paymentReminder.resolved &&
+                  actualBalance > 0 &&
+                  !isCancelled &&
+                  !b.isRemoved &&
+                  bookStatus !== 'Completed';
+
                 return (
-                  <div key={b.id} className={`booking-row ${isCancelled ? 'cancelled' : ''}`}>
+                  <React.Fragment key={b.id}>
+                  <div className={`booking-row ${isCancelled ? 'cancelled' : ''}`}>
                     <div className="booking-cell" data-label="Service">
                       <div className="service-names">{b.services.map(s => s.name).join(', ')}</div>
                     </div>
                     <div className="booking-cell" data-label="Date">{b.date}</div>
                     <div className="booking-cell" data-label="Time">{b.time}</div>
                     <div className="booking-cell" data-label="Total">
-                      <div style={{ fontWeight: 600 }}>Total: ₹{b.total.toLocaleString('en-IN')}</div>
+                      <div style={{ fontWeight: 600 }}>Total Amount: ₹{totalAmount.toLocaleString('en-IN')}</div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--color-primary)', marginTop: '4px' }}>
-                        Paid: ₹{(b.amountPaid !== undefined ? b.amountPaid : (b.total - actualBalance)).toLocaleString('en-IN')}
+                        Amount Paid: ₹{paidAmount.toLocaleString('en-IN')}
                       </div>
-                      {actualBalance > 0 && (
-                        <div style={{ fontSize: '0.8rem', color: '#dc2626', marginTop: '2px', fontWeight: 600 }}>
-                          Remaining: ₹{actualBalance.toLocaleString('en-IN')}
-                        </div>
-                      )}
+                      <div style={{ fontSize: '0.8rem', color: actualBalance > 0 ? '#dc2626' : '#2e7d32', marginTop: '2px', fontWeight: 600 }}>
+                        Remaining Amount: ₹{actualBalance.toLocaleString('en-IN')}
+                      </div>
                     </div>
                     <div className="booking-cell" data-label="Booking Status">
                       <span style={{ color: bookStatusColor, fontWeight: 700, fontSize: '0.75rem', textTransform: 'uppercase' }}>
@@ -373,38 +431,68 @@ export default function MyBooking() {
                           <span style={{ color: payStatusColor, fontWeight: 600, fontSize: '0.8rem', padding: '4px 10px', background: `${payStatusColor}15`, borderRadius: '4px', border: `1px solid ${payStatusColor}30`, display: 'inline-block', whiteSpace: 'nowrap', width: 'fit-content' }}>
                             {payStatusText}
                           </span>
-                          {!isCancelled && !isLocked && actualBalance > 0 && (
+                          {!isCancelled && !b.isRemoved && bookStatus !== 'Completed' && payStatus === 'Pending' && (
+                            <button onClick={() => handlePayRemaining(b.id)} style={{ background: 'var(--color-primary)', color: 'white', border: 'none', padding: '4px 10px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}>
+                              Pay Now
+                            </button>
+                          )}
+                          {!isCancelled && !b.isRemoved && bookStatus !== 'Completed' && (payStatus === 'Partially Paid' || payStatus === 'Partial') && actualBalance > 0 && (
                             <button onClick={() => handlePayRemaining(b.id)} style={{ background: 'var(--color-primary)', color: 'white', border: 'none', padding: '4px 10px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}>
                               Pay Remaining
                             </button>
                           )}
                         </div>
                         
-                        {!isCancelled && (
-                          <div className="booking-actions" style={{ display: 'flex', gap: '8px' }}>
-                            <button
-                              className="edit-btn"
-                              title={isLocked ? lockMessage : 'Edit Booking'}
-                              onClick={() => isLocked ? window.showAppAlert && window.showAppAlert(lockMessage) : openEditModal(b.id)}
-                              style={{ background: isLocked ? '#f5f5f5' : '#f0f0f0', border: 'none', cursor: isLocked ? 'not-allowed' : 'pointer', width: '32px', height: '32px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isLocked ? '#ccc' : 'var(--color-primary)', transition: 'all 0.2s' }}
-                              disabled={isLocked}
-                            >
-                              <i className="fa-solid fa-pen-to-square"></i>
-                            </button>
-                            <button
-                              className="delete-btn"
-                              title={isLocked ? lockMessage : 'Cancel Booking'}
-                              onClick={() => isLocked ? window.showAppAlert && window.showAppAlert(lockMessage) : handleCancelBooking(b.id)}
-                              style={{ background: isLocked ? '#f5f5f5' : '#fee2e2', border: 'none', cursor: isLocked ? 'not-allowed' : 'pointer', width: '32px', height: '32px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isLocked ? '#ccc' : '#dc2626', transition: 'all 0.2s' }}
-                              disabled={isLocked}
-                            >
-                              <i className="fa-solid fa-trash"></i>
-                            </button>
-                          </div>
-                        )}
+                        <div className="booking-actions" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            className="view-bill-btn"
+                            title="View Bill / Invoice"
+                            onClick={() => setInvoiceBookingId(b.id)}
+                          >
+                            <i className="fa-solid fa-file-invoice"></i> View Bill
+                          </button>
+                          {!isCancelled && (
+                            <>
+                              <button
+                                className="edit-btn"
+                                title={isLocked ? lockMessage : 'Edit Booking'}
+                                onClick={() => isLocked ? window.showAppAlert && window.showAppAlert(lockMessage) : openEditModal(b.id)}
+                                style={{ background: isLocked ? '#f5f5f5' : '#f0f0f0', border: 'none', cursor: isLocked ? 'not-allowed' : 'pointer', width: '32px', height: '32px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isLocked ? '#ccc' : 'var(--color-primary)', transition: 'all 0.2s' }}
+                                disabled={isLocked}
+                              >
+                                <i className="fa-solid fa-pen-to-square"></i>
+                              </button>
+                              <button
+                                className="delete-btn"
+                                title={isLocked ? lockMessage : 'Cancel Booking'}
+                                onClick={() => isLocked ? window.showAppAlert && window.showAppAlert(lockMessage) : handleCancelBooking(b.id)}
+                                style={{ background: isLocked ? '#f5f5f5' : '#fee2e2', border: 'none', cursor: isLocked ? 'not-allowed' : 'pointer', width: '32px', height: '32px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isLocked ? '#ccc' : '#dc2626', transition: 'all 0.2s' }}
+                                disabled={isLocked}
+                              >
+                                <i className="fa-solid fa-trash"></i>
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
+                  {showReminder && (
+                    <div style={{ background: '#fff4e5', border: '1px solid rgba(211, 84, 0, 0.25)', borderRadius: '8px', padding: '10px 14px', margin: '6px 0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', fontSize: '0.85rem', color: '#8a3c00' }}>
+                      <div>
+                        <i className="fa-solid fa-bell" style={{ marginRight: '8px', color: '#d35400' }}></i>
+                        <strong>Payment Reminder:</strong> Your booking has a remaining balance of ₹{actualBalance.toLocaleString('en-IN')}. Please complete your payment to avoid any booking issues.
+                      </div>
+                      <button
+                        onClick={() => handlePayRemaining(b.id)}
+                        style={{ background: '#d35400', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                      >
+                        Pay Remaining
+                      </button>
+                    </div>
+                  )}
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -518,6 +606,155 @@ export default function MyBooking() {
           </div>
         </div>
       )}
+
+      {/* Booking Invoice / Bill Modal */}
+      {(() => {
+        const invoiceBooking = invoiceBookingId
+          ? bookings.find((b) => String(b.id) === String(invoiceBookingId))
+          : null;
+        if (!invoiceBooking) return null;
+
+        const { bookStatus, actualBalance, paidAmount, totalAmount } = getStatusDisplay(invoiceBooking);
+        const autoPaymentStatus = getAutomaticPaymentStatus(invoiceBooking);
+        const createdTimestamp = invoiceBooking.createdAt || invoiceBooking.bookedAt;
+        const formattedCreatedAt = createdTimestamp
+          ? new Date(createdTimestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+          : 'Not Available';
+
+        const customerName =
+          invoiceBooking.name ||
+          (user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : '') ||
+          'Valued Customer';
+        const customerEmail = invoiceBooking.email || (user && user.email) || 'Not Available';
+        const customerPhone = invoiceBooking.phone || (user && user.phone) || 'Not Available';
+
+        const handleDownloadPdf = () => {
+          if (window.showAppToast) {
+            window.showAppToast('Choose "Save as PDF" in the print dialog to download your invoice.', 'info');
+          }
+          setTimeout(() => {
+            window.print();
+          }, 150);
+        };
+
+        return (
+          <div className="invoice-modal-overlay" onClick={() => setInvoiceBookingId(null)}>
+            <div
+              id="glownest-invoice-print"
+              className="invoice-modal-card"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="invoice-header">
+                <div className="invoice-brand">
+                  <img src={logoImg} alt="GlowNest Logo" />
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '1.35rem', color: 'var(--color-secondary)' }}>GlowNest</h2>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Beauty &amp; Wellness Studio</span>
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--color-primary)', letterSpacing: '0.5px' }}>
+                    BOOKING INVOICE
+                  </div>
+                  <div style={{ fontFamily: 'monospace', fontSize: '0.88rem', fontWeight: 600, marginTop: '4px' }}>
+                    Booking ID: {invoiceBooking.id}
+                  </div>
+                </div>
+              </div>
+
+              <div className="invoice-meta-grid">
+                <div>
+                  <div style={{ fontWeight: 700, marginBottom: '6px', color: 'var(--color-primary)' }}>Customer Details</div>
+                  <div><strong>Name:</strong> {customerName}</div>
+                  <div><strong>Email:</strong> {customerEmail}</div>
+                  <div><strong>Phone:</strong> {customerPhone}</div>
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, marginBottom: '6px', color: 'var(--color-primary)' }}>Booking Details</div>
+                  <div><strong>Created At:</strong> {formattedCreatedAt}</div>
+                  <div><strong>Appointment:</strong> {invoiceBooking.date} at {invoiceBooking.time}</div>
+                  <div><strong>Booking Status:</strong> {bookStatus}</div>
+                  <div><strong>Payment Status:</strong> {autoPaymentStatus}</div>
+                </div>
+              </div>
+
+              <table className="invoice-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Service / Package</th>
+                    <th style={{ textAlign: 'right' }}>Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoiceBooking.services && invoiceBooking.services.length > 0 ? (
+                    invoiceBooking.services.map((svc, idx) => (
+                      <tr key={idx}>
+                        <td>{idx + 1}</td>
+                        <td>{svc.name}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600 }}>
+                          ₹{Number(svc.price || 0).toLocaleString('en-IN')}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="3" style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>
+                        No service details available
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+
+              <div className="invoice-summary-box">
+                <div className="invoice-summary-row">
+                  <span>Total Booking Amount</span>
+                  <strong>₹{totalAmount.toLocaleString('en-IN')}</strong>
+                </div>
+                <div className="invoice-summary-row" style={{ color: '#2e7d32' }}>
+                  <span>Amount Paid</span>
+                  <strong>₹{paidAmount.toLocaleString('en-IN')}</strong>
+                </div>
+                <div className="invoice-summary-row" style={{ color: actualBalance > 0 ? '#c0392b' : '#2e7d32', borderTop: '1px dashed rgba(109,76,65,0.2)', paddingTop: '8px' }}>
+                  <span>Remaining Amount</span>
+                  <strong>₹{actualBalance.toLocaleString('en-IN')}</strong>
+                </div>
+              </div>
+
+              <div style={{ textAlign: 'center', fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '16px' }}>
+                Thank you for choosing GlowNest!
+              </div>
+
+              <div className="invoice-actions invoice-no-print">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setInvoiceBookingId(null)}
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => window.print()}
+                >
+                  <i className="fa-solid fa-print" style={{ marginRight: '6px' }}></i>
+                  Print Invoice
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handleDownloadPdf}
+                >
+                  <i className="fa-solid fa-file-arrow-down" style={{ marginRight: '6px' }}></i>
+                  Download PDF
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </main>
   );
 }

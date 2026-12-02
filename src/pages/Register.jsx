@@ -13,18 +13,32 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState({ text: '', isError: false, visible: false });
 
   function showInlineMessage(text, isError = false) {
     setMessage({ text, isError, visible: true });
   }
 
+  function hasWhitespace(str) {
+    return str.split('').some((c) => c === ' ' || c === '\t' || c === '\n' || c === '\r');
+  }
+
   function validateEmail(em) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em);
+    if (hasWhitespace(em)) return false;
+    const atIndex = em.indexOf('@');
+    if (atIndex <= 0 || atIndex !== em.lastIndexOf('@')) return false;
+    const domain = em.slice(atIndex + 1);
+    const dotIndex = domain.indexOf('.');
+    return dotIndex > 0 && dotIndex < domain.length - 1;
   }
 
   function validatePhone(ph) {
-    return /^[6-9]\d{9}$/.test(ph.replace(/\s/g, ''));
+    const noSpaces = ph.split('').filter((c) => c !== ' ').join('');
+    if (noSpaces.length !== 10) return false;
+    const isDigit = (c) => c >= '0' && c <= '9';
+    if (!noSpaces.split('').every(isDigit)) return false;
+    return noSpaces[0] >= '6' && noSpaces[0] <= '9';
   }
 
   const handleSubmit = async (e) => {
@@ -166,7 +180,7 @@ export default function Register() {
                 maxLength="10"
                 required
                 value={phone}
-                onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                onChange={(e) => setPhone(e.target.value.split('').filter((c) => c >= '0' && c <= '9').join(''))}
               />
             </div>
           </div>
@@ -176,8 +190,8 @@ export default function Register() {
             <div className="input-container">
               <span className="input-icon"><i className="fa-solid fa-lock"></i></span>
               <input
-                type="password"
-                className="form-input"
+                type={showPassword ? 'text' : 'password'}
+                className="form-input has-password-toggle"
                 id="regPass"
                 placeholder="Minimum 6 characters"
                 minLength="6"
@@ -185,6 +199,14 @@ export default function Register() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+              </button>
             </div>
           </div>
 

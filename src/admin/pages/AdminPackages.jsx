@@ -133,7 +133,7 @@ export default function AdminPackages() {
         currentPrice: form.currentPrice,
         priceSuffix: form.priceSuffix,
         savings: form.savings,
-        numericPrice: form.numericPrice || parseInt(form.currentPrice.replace(/[^0-9]/g, '')) || 0,
+        numericPrice: form.numericPrice || parseInt(form.currentPrice.split('').filter(c => c >= '0' && c <= '9').join('')) || 0,
         popular: form.popular,
         features: validFeatures
       };

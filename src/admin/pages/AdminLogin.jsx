@@ -5,6 +5,7 @@ import "../../css/auth.css";
 export default function AdminLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
@@ -58,14 +59,22 @@ export default function AdminLogin() {
             <div className="input-container">
               <span className="input-icon"><i className="fa-solid fa-lock"></i></span>
               <input
-                type="password"
-                className="form-input"
+                type={showPassword ? 'text' : 'password'}
+                className="form-input has-password-toggle"
                 id="adminPassword"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+              </button>
             </div>
           </div>
           <button type="submit" className="btn btn-primary btn-auth" style={{ width: '100%', marginTop: '12px' }}>Login</button>

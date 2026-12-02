@@ -61,9 +61,10 @@ export default function Booking() {
 
     if (paramService || paramPackage) {
       let newName = paramService || paramPackage;
-      newName = newName.replace(/-/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
-      newName = newName.replace(/\bHd\b/g, 'HD');
-      const newPrice = paramPrice ? parseInt(paramPrice.replace(/[^0-9]/g, ''), 10) : 0;
+      newName = newName.split('-').join(' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+      newName = newName.split(' ').map(w => w === 'Hd' ? 'HD' : w).join(' ');
+      const priceDigits = paramPrice ? paramPrice.split('').filter(c => c >= '0' && c <= '9').join('') : '';
+      const newPrice = paramPrice ? (parseInt(priceDigits, 10) || 0) : 0;
       const alreadyExists = pendingCart.some(s => s.name.toLowerCase() === newName.toLowerCase());
       if (!alreadyExists) {
         pendingCart.push({ name: newName, price: newPrice });
@@ -262,8 +263,24 @@ export default function Booking() {
     const newErrors = {};
     if (!firstName.trim()) newErrors.firstName = 'Please enter your first name';
     if (!lastName.trim()) newErrors.lastName = 'Please enter your last name';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) newErrors.email = 'Please enter a valid email address';
-    if (!/^[\+]?[\d\s\-]{10,15}$/.test(phone.replace(/\s/g, ''))) newErrors.phone = 'Please enter a valid phone number';
+    const isDigit = (c) => c >= '0' && c <= '9';
+    const hasWhitespace = (str) => str.split('').some((c) => c === ' ' || c === '\t' || c === '\n' || c === '\r');
+    const isValidEmail = (em) => {
+      if (hasWhitespace(em)) return false;
+      const atIndex = em.indexOf('@');
+      if (atIndex <= 0 || atIndex !== em.lastIndexOf('@')) return false;
+      const domain = em.slice(atIndex + 1);
+      const dotIndex = domain.indexOf('.');
+      return dotIndex > 0 && dotIndex < domain.length - 1;
+    };
+    if (!isValidEmail(email)) newErrors.email = 'Please enter a valid email address';
+    const isValidPhone = (ph) => {
+      const cleaned = ph.split('').filter((c) => c !== ' ' && c !== '\t' && c !== '\n' && c !== '\r').join('');
+      const body = cleaned[0] === '+' ? cleaned.slice(1) : cleaned;
+      if (body.length < 10 || body.length > 15) return false;
+      return body.split('').every((c) => isDigit(c) || c === '-');
+    };
+    if (!isValidPhone(phone)) newErrors.phone = 'Please enter a valid phone number';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };

@@ -52,7 +52,7 @@ export default function MyBooking() {
   const allOptions = [
     ...servicesList.map((s) => ({
       name: s.title,
-      price: parseInt(String(s.price).replace(/[^0-9]/g, ''), 10) || 0,
+      price: parseInt(String(s.price).split('').filter(c => c >= '0' && c <= '9').join(''), 10) || 0,
     })),
     ...packagesList.map((p) => ({
       name: p.name,

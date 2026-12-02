@@ -10,6 +10,7 @@ export default function Login() {
   const { loginLoading } = useSelector((state) => state.auth);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState({ text: '', isError: false, visible: false });
 
   function showInlineMessage(text, isError = false) {
@@ -88,14 +89,22 @@ export default function Login() {
             <div className="input-container">
               <span className="input-icon"><i className="fa-solid fa-lock"></i></span>
               <input
-                type="password"
-                className="form-input"
+                type={showPassword ? 'text' : 'password'}
+                className="form-input has-password-toggle"
                 id="loginPass"
                 placeholder="••••••••"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+              </button>
             </div>
           </div>
 

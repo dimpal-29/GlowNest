@@ -195,9 +195,9 @@ export default function AdminBookings() {
                     <tbody>
                       {bookings.map((booking) => {
                         const { totalAmount, paidAmount, remainingAmount, autoPaymentStatus } = getPaymentBreakdown(booking);
-                        const paymentBadgeClass = autoPaymentStatus.toLowerCase().replace(/\s+/g, '-');
+                        const paymentBadgeClass = autoPaymentStatus.toLowerCase().split(' ').filter(Boolean).join('-');
                         const autoBookingStatus = getAutomaticBookingStatus(booking);
-                        const bookingBadgeClass = autoBookingStatus.toLowerCase().replace(/\s+/g, '-');
+                        const bookingBadgeClass = autoBookingStatus.toLowerCase().split(' ').filter(Boolean).join('-');
                         const canSendReminder =
                           autoPaymentStatus === 'Partially Paid' &&
                           remainingAmount > 0 &&

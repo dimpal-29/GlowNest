@@ -67,7 +67,7 @@ export default function Checkout() {
     let formattedValue = value;
 
     if (name === 'number') {
-      let val = value.replace(/\D/g, '');
+      let val = value.split('').filter(c => c >= '0' && c <= '9').join('');
       let formatted = '';
       for (let i = 0; i < val.length; i++) {
         if (i > 0 && i % 4 === 0) formatted += ' ';
@@ -75,7 +75,7 @@ export default function Checkout() {
       }
       formattedValue = formatted;
     } else if (name === 'expiry') {
-      let val = value.replace(/\D/g, '');
+      let val = value.split('').filter(c => c >= '0' && c <= '9').join('');
       if (val.length > 2) {
         formattedValue = val.slice(0, 2) + ' / ' + val.slice(2, 4);
       } else {
@@ -88,7 +88,8 @@ export default function Checkout() {
   const validateForm = () => {
     if (activeMethod === 'card') {
       if (!cardDetails.name) return 'Please enter cardholder name';
-      if (!cardDetails.number || cardDetails.number.replace(/\s/g, '').length < 16) return 'Please enter a valid 16-digit card number';
+      const cardDigits = cardDetails.number.split('').filter(c => c !== ' ').join('');
+      if (!cardDetails.number || cardDigits.length < 16) return 'Please enter a valid 16-digit card number';
       if (!cardDetails.expiry || !cardDetails.expiry.includes('/')) return 'Please enter card expiry (MM/YY)';
       if (!cardDetails.cvv || cardDetails.cvv.length < 3) return 'Please enter a valid 3-digit CVV';
     } else if (activeMethod === 'upi') {

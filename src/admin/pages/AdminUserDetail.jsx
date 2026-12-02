@@ -277,9 +277,9 @@ export default function AdminUserDetail() {
                     <tbody>
                       {bookings.map((b) => {
                         const autoBookingStatus = getAutomaticBookingStatus(b);
-                        const bookingStatusClass = autoBookingStatus.toLowerCase().replace(/\s+/g, '-');
+                        const bookingStatusClass = autoBookingStatus.toLowerCase().split(' ').filter(Boolean).join('-');
                         const autoPaymentStatus = getAutomaticPaymentStatus(b);
-                        const paymentStatusClass = autoPaymentStatus.toLowerCase().replace(/\s+/g, '-');
+                        const paymentStatusClass = autoPaymentStatus.toLowerCase().split(' ').filter(Boolean).join('-');
 
                         return (
                           <tr key={b.id}>

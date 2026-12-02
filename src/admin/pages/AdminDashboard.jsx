@@ -176,7 +176,7 @@ export default function AdminDashboard() {
                           <tbody>
                             {recentBookings.map((booking) => {
                               const autoStatus = getAutomaticBookingStatus(booking);
-                              const badgeClass = autoStatus.toLowerCase().replace(/\s+/g, '-');
+                              const badgeClass = autoStatus.toLowerCase().split(' ').filter(Boolean).join('-');
                               return (
                                 <tr key={booking.id}>
                                   <td>
